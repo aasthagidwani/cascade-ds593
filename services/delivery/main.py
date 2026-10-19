@@ -78,3 +78,18 @@ def get_shipments():
             shipments = cursor.fetchall()
 
     return {"shipments": shipments}
+
+@app.delete("/users/{user_id}")
+def delete_user(user_id: int):
+    with psycopg.connect(DATABASE_URL) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM shipments WHERE user_id = %s",
+                (user_id,),
+            )
+            shipments_deleted = cursor.rowcount
+
+    return {
+        "user_id": user_id,
+        "shipments_deleted": shipments_deleted,
+    }
