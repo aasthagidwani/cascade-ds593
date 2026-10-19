@@ -2,7 +2,8 @@ import os
 
 import psycopg
 from psycopg.rows import dict_row
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
 app = FastAPI()
 
@@ -49,3 +50,25 @@ def delete_user(user_id: int):
         "users_deleted": users_deleted,
         "orders_deleted": orders_deleted,
     }
+
+class NewUser(BaseModel):
+    user_id: int = Field(gt=0)
+    name: str = Field(min_length=1, max_length=100)
+
+
+@app.post("/users", status_code=201)
+def create_user(user: NewUser):
+    try:
+        with psycopg.connect(DATABASE_URL) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO users (user_id, name) VALUES (%s, %s)",
+                    (user.user_id, user.name),
+                )
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(
+            status_code=409,
+            detail="A user with this ID already exists",
+        )
+
+    return {"user_id": user.user_id, "name": user.name}
