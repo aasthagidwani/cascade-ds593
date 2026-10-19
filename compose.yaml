@@ -31,6 +31,11 @@ services:
     volumes:
       - delivery-data:/var/lib/postgresql/data
 
+  coordinator:
+    build: ./services/coordinator
+    ports:
+      - "127.0.0.1:8002:8000"
+
 volumes:
   shop-data:
   delivery-data:
