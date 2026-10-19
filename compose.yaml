@@ -5,6 +5,7 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@shop-db:5432/shop
+
   shop-db:
     image: postgres:16
     environment:
@@ -14,5 +15,22 @@ services:
     volumes:
       - shop-data:/var/lib/postgresql/data
 
+  delivery:
+    build: ./services/delivery
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      DATABASE_URL: postgresql://cascade:local_dev_only@delivery-db:5432/delivery
+
+  delivery-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: cascade
+      POSTGRES_PASSWORD: local_dev_only
+      POSTGRES_DB: delivery
+    volumes:
+      - delivery-data:/var/lib/postgresql/data
+
 volumes:
   shop-data:
+  delivery-data:
