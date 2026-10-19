@@ -35,7 +35,26 @@ services:
     build: ./services/coordinator
     ports:
       - "127.0.0.1:8002:8000"
+    environment:
+      DATABASE_URL: postgresql://cascade:local_dev_only@coordinator-db:5432/coordinator
+
+  coordinator-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: cascade
+      POSTGRES_PASSWORD: local_dev_only
+      POSTGRES_DB: coordinator
+    volumes:
+      - coordinator-data:/var/lib/postgresql/data
+
+  coordinator-worker:
+    build: ./services/coordinator
+    command: [ "python", "worker.py" ]
+    environment:
+      DATABASE_URL: postgresql://cascade:local_dev_only@coordinator-db:5432/coordinator
+    restart: unless-stopped
 
 volumes:
   shop-data:
   delivery-data:
+  coordinator-data:

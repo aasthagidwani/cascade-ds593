@@ -1,0 +1,100 @@
+import logging
+import time
+from datetime import timedelta
+
+import httpx
+import psycopg
+from psycopg.rows import dict_row
+
+from main import DATABASE_URL, SERVICES
+
+logging.basicConfig(level=logging.INFO)
+
+
+def process_one():
+    with psycopg.connect(
+        DATABASE_URL,
+        row_factory=dict_row,
+        connect_timeout=3,
+    ) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT target.operation_id,
+                       target.service_name,
+                       target.attempts,
+                       task.user_id
+                FROM deletion_targets AS target
+                JOIN deletion_tasks AS task
+                  ON task.operation_id = target.operation_id
+                WHERE target.status = 'pending'
+                  AND target.next_attempt_at <= NOW()
+                ORDER BY target.next_attempt_at
+                LIMIT 1
+                FOR UPDATE OF target SKIP LOCKED
+                """
+            )
+            target = cursor.fetchone()
+
+            if target is None:
+                return False
+
+            error_message = None
+            address = SERVICES[target["service_name"]]
+
+            try:
+                with httpx.Client(timeout=5.0) as client:
+                    response = client.delete(
+                        f"{address}/users/{target['user_id']}"
+                    )
+                    response.raise_for_status()
+            except httpx.HTTPError as error:
+                error_message = str(error)
+
+            attempts = target["attempts"] + 1
+            succeeded = error_message is None
+
+            # Increase the wait after failures, up to 30 seconds.
+            delay = min(2 ** min(attempts, 5), 30)
+
+            cursor.execute(
+                """
+                UPDATE deletion_targets
+                SET status = %s,
+                    attempts = %s,
+                    last_error = %s,
+                    next_attempt_at = clock_timestamp() + %s,
+                    completed_at =
+                        CASE WHEN %s THEN clock_timestamp()
+                             ELSE NULL END
+                WHERE operation_id = %s
+                  AND service_name = %s
+                """,
+                (
+                    "completed" if succeeded else "pending",
+                    attempts,
+                    error_message,
+                    timedelta(seconds=delay),
+                    succeeded,
+                    target["operation_id"],
+                    target["service_name"],
+                ),
+            )
+
+    logging.info(
+        "User %s, service %s: %s",
+        target["user_id"],
+        target["service_name"],
+        "completed" if succeeded else "pending",
+    )
+    return True
+
+
+if __name__ == "__main__":
+    while True:
+        try:
+            if not process_one():
+                time.sleep(1)
+        except psycopg.Error:
+            logging.exception("Database error; trying again shortly")
+            time.sleep(3)
