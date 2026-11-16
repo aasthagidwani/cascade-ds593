@@ -13,6 +13,7 @@ DATABASE_URL = os.environ["DATABASE_URL"]
 SERVICES = {
     "shop": "http://shop:8000",
     "delivery": "http://delivery:8000",
+    "marketing": "http://marketing:8000",
 }
 
 
