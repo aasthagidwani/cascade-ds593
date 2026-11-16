@@ -25,3 +25,34 @@ CREATE TABLE IF NOT EXISTS profiles (
     last_product TEXT,
     updated_at TIMESTAMPTZ DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS processed_messages (
+    msg_id UUID PRIMARY KEY,
+    received_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS lineage (
+    local_table TEXT NOT NULL,
+    local_id INTEGER NOT NULL,
+    source_service TEXT NOT NULL,
+    source_table TEXT NOT NULL,
+    source_id INTEGER NOT NULL,
+    msg_id UUID NOT NULL,
+    received_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS delivery_events (
+    event_id INTEGER PRIMARY KEY,
+    shipment_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    order_id INTEGER NOT NULL,
+    address TEXT,
+    source TEXT NOT NULL DEFAULT 'delivery',
+    received_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS delivery_event_owners (
+    event_id INTEGER NOT NULL REFERENCES delivery_events(event_id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    PRIMARY KEY (event_id, user_id)
+);

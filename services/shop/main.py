@@ -203,6 +203,14 @@ def create_order(order: NewOrder):
         "address": order.address,
         "co_owner_ids": order.co_owner_ids,
     }
+    marketing_payload = {
+        "purchase_id": order.order_id,
+        "user_id": order.user_id,
+        "order_id": order.order_id,
+        "product": order.product,
+        "source": "shop",
+        "co_owner_ids": order.co_owner_ids,
+    }
 
     try:
         with psycopg.connect(DATABASE_URL) as connection:
@@ -248,6 +256,22 @@ def create_order(order: NewOrder):
                         "shipment_created",
                         owner_ids,
                         json.dumps(shipment_payload),
+                    ),
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO outbox (
+                        msg_id, dest_service, msg_type, owner_ids, payload, status,
+                        attempts, next_attempt_at, created_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, 'pending', 0, now(), now())
+                    """,
+                    (
+                        uuid4(),
+                        "marketing",
+                        "purchase_created",
+                        owner_ids,
+                        json.dumps(marketing_payload),
                     ),
                 )
     except psycopg.errors.UniqueViolation:

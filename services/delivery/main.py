@@ -1,5 +1,6 @@
+import json
 import os
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
@@ -82,6 +83,7 @@ def ingest_message(msg: IngestMessage, request: Request):
                     INSERT INTO shipments
                         (shipment_id, user_id, order_id, address)
                     VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (shipment_id) DO NOTHING
                     """,
                     (
                         shipment.get("shipment_id"),
@@ -125,6 +127,30 @@ def ingest_message(msg: IngestMessage, request: Request):
                         "orders",
                         shipment.get("order_id"),
                         msg_id,
+                    ),
+                )
+
+                marketing_payload = {
+                    "shipment_id": shipment.get("shipment_id"),
+                    "user_id": shipment.get("user_id"),
+                    "order_id": shipment.get("order_id"),
+                    "address": shipment.get("address"),
+                    "co_owner_ids": shipment.get("co_owner_ids", []),
+                }
+                cursor.execute(
+                    """
+                    INSERT INTO outbox (
+                        msg_id, dest_service, msg_type, owner_ids, payload, status,
+                        attempts, next_attempt_at, created_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, 'pending', 0, now(), now())
+                    """,
+                    (
+                        uuid4(),
+                        "marketing",
+                        "shipment_created",
+                        json.dumps(owner_ids),
+                        json.dumps(marketing_payload),
                     ),
                 )
     except psycopg.errors.UniqueViolation:
@@ -205,6 +231,7 @@ def create_shipment(shipment: NewShipment):
                         """,
                         (owner_id,),
                     )
+
     except psycopg.errors.UniqueViolation:
         raise HTTPException(
             status_code=409,

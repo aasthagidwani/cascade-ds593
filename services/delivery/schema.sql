@@ -32,3 +32,16 @@ CREATE TABLE IF NOT EXISTS lineage (
     msg_id UUID NOT NULL,
     received_at TIMESTAMPTZ DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS outbox (
+    msg_id UUID PRIMARY KEY,
+    dest_service TEXT NOT NULL,
+    msg_type TEXT NOT NULL,
+    owner_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    payload JSONB NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'purged')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMPTZ,
+    last_error TEXT,
+    created_at TIMESTAMPTZ DEFAULT now()
+);

@@ -1,7 +1,8 @@
 import os
+from uuid import UUID
 
 import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
@@ -143,6 +144,171 @@ def create_purchase(purchase: NewPurchase):
         "source": purchase.source,
         "co_owner_ids": purchase.co_owner_ids,
     }
+
+
+class IngestMessage(BaseModel):
+    msg_type: str = Field(min_length=1)
+    payload: dict
+
+
+@app.post("/ingest")
+def ingest_message(msg: IngestMessage, request: Request):
+    msg_id = request.headers.get("X-Msg-Id")
+    if msg_id is None:
+        raise HTTPException(
+            status_code=400,
+            detail="X-Msg-Id header is required",
+        )
+
+    try:
+        UUID(msg_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="X-Msg-Id must be a UUID",
+        )
+
+    payload = msg.payload or {}
+    owner_ids = list(dict.fromkeys([payload.get("user_id"), *payload.get("co_owner_ids", [])]))
+
+    try:
+        with psycopg.connect(DATABASE_URL) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO processed_messages (msg_id)
+                    VALUES (%s)
+                    ON CONFLICT (msg_id) DO NOTHING
+                    """,
+                    (msg_id,),
+                )
+                if cursor.rowcount == 0:
+                    return {"status": "duplicate", "msg_id": msg_id}
+
+                if msg.msg_type == "purchase_created":
+                    cursor.execute(
+                        """
+                        INSERT INTO purchases (purchase_id, user_id, order_id, product, source)
+                        VALUES (%s, %s, %s, %s, %s)
+                        ON CONFLICT (purchase_id) DO NOTHING
+                        """,
+                        (
+                            payload.get("purchase_id"),
+                            payload.get("user_id"),
+                            payload.get("order_id"),
+                            payload.get("product"),
+                            payload.get("source"),
+                        ),
+                    )
+
+                    for owner_id in owner_ids:
+                        cursor.execute(
+                            """
+                            INSERT INTO purchase_owners (purchase_id, user_id)
+                            VALUES (%s, %s)
+                            ON CONFLICT (purchase_id, user_id) DO NOTHING
+                            """,
+                            (payload.get("purchase_id"), owner_id),
+                        )
+
+                        cursor.execute(
+                            """
+                            INSERT INTO user_state (user_id, status)
+                            VALUES (%s, 'active')
+                            ON CONFLICT (user_id) DO NOTHING
+                            """,
+                            (owner_id,),
+                        )
+
+                    for owner_id in owner_ids:
+                        recompute_profile(cursor, owner_id)
+
+                    cursor.execute(
+                        """
+                        INSERT INTO lineage (
+                            local_table, local_id, source_service, source_table,
+                            source_id, msg_id, received_at
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, now())
+                        """,
+                        (
+                            "purchases",
+                            payload.get("purchase_id"),
+                            "shop",
+                            "orders",
+                            payload.get("order_id"),
+                            msg_id,
+                        ),
+                    )
+
+                elif msg.msg_type == "shipment_created":
+                    event_id = payload.get("shipment_id")
+                    cursor.execute(
+                        """
+                        INSERT INTO delivery_events (
+                            event_id, shipment_id, user_id, order_id, address, source, received_at
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, now())
+                        ON CONFLICT (event_id) DO NOTHING
+                        """,
+                        (
+                            event_id,
+                            payload.get("shipment_id"),
+                            payload.get("user_id"),
+                            payload.get("order_id"),
+                            payload.get("address"),
+                            "delivery",
+                        ),
+                    )
+
+                    for owner_id in owner_ids:
+                        cursor.execute(
+                            """
+                            INSERT INTO delivery_event_owners (event_id, user_id)
+                            VALUES (%s, %s)
+                            ON CONFLICT (event_id, user_id) DO NOTHING
+                            """,
+                            (event_id, owner_id),
+                        )
+
+                        cursor.execute(
+                            """
+                            INSERT INTO user_state (user_id, status)
+                            VALUES (%s, 'active')
+                            ON CONFLICT (user_id) DO NOTHING
+                            """,
+                            (owner_id,),
+                        )
+
+                    cursor.execute(
+                        """
+                        INSERT INTO lineage (
+                            local_table, local_id, source_service, source_table,
+                            source_id, msg_id, received_at
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, now())
+                        """,
+                        (
+                            "delivery_events",
+                            event_id,
+                            "delivery",
+                            "shipments",
+                            payload.get("shipment_id"),
+                            msg_id,
+                        ),
+                    )
+                else:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Unsupported msg_type: {msg.msg_type}",
+                    )
+    except psycopg.Error as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Database error: {exc}",
+        )
+
+    return {"status": "accepted", "msg_id": msg_id, "msg_type": msg.msg_type}
 
 
 @app.get("/purchases")

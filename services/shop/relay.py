@@ -12,6 +12,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 DATABASE_URL = os.environ["DATABASE_URL"]
 DESTINATION_URLS = {
     "delivery": "http://delivery:8000",
+    "marketing": "http://marketing:8000",
 }
 
 
@@ -38,10 +39,13 @@ while True:
 
                 url = DESTINATION_URLS.get(row["dest_service"])
                 if url is None:
+                    logging.error("relay unknown destination: msg_id=%s dest=%s", row["msg_id"], row["dest_service"])
                     cursor.execute(
                         """
                         UPDATE outbox
-                        SET status = 'purged', attempts = attempts + 1, last_error = %s
+                        SET status = 'pending', attempts = attempts + 1,
+                            next_attempt_at = now() + interval '30 seconds',
+                            last_error = %s
                         WHERE msg_id = %s
                         """,
                         (f"Unknown service: {row['dest_service']}", row["msg_id"]),

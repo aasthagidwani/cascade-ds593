@@ -46,6 +46,17 @@ services:
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@delivery-db:5432/delivery
 
+  delivery-relay:
+    build: ./services/delivery
+    command: ["python", "relay.py"]
+    depends_on:
+      delivery-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://cascade:local_dev_only@delivery-db:5432/delivery
+      PYTHONUNBUFFERED: "1"
+    restart: unless-stopped
+
   delivery-db:
     image: postgres:16
     environment:
