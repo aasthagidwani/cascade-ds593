@@ -1,7 +1,7 @@
+
 import os
 from uuid import UUID, uuid4
 
-import httpx
 import psycopg
 from psycopg.rows import dict_row
 from fastapi import FastAPI, HTTPException
@@ -34,7 +34,10 @@ def get_deletion(operation_id: UUID):
             task = cursor.fetchone()
 
             if task is None:
-                raise HTTPException(404, "Deletion request not found")
+                raise HTTPException(
+                    status_code=404,
+                    detail="Deletion request not found",
+                )
 
             cursor.execute(
                 """
@@ -47,14 +50,21 @@ def get_deletion(operation_id: UUID):
             )
             targets = cursor.fetchall()
 
-    complete = bool(targets) and all(
+    if targets and all(
         target["status"] == "completed" for target in targets
-    )
+    ):
+        overall_status = "completed"
+    elif any(
+        target["status"] == "partial" for target in targets
+    ):
+        overall_status = "partial"
+    else:
+        overall_status = "pending"
 
     return {
         "operation_id": str(operation_id),
         "user_id": task["user_id"],
-        "status": "completed" if complete else "pending",
+        "status": overall_status,
         "services": targets,
     }
 
@@ -63,7 +73,7 @@ def get_deletion(operation_id: UUID):
 def delete_user(user_id: int):
     operation_id = uuid4()
 
-    # Save the request and its targets before making network calls.
+    # Save the request before the worker processes it.
     with psycopg.connect(DATABASE_URL) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -84,5 +94,33 @@ def delete_user(user_id: int):
                     (operation_id, name),
                 )
 
-    # Attempt each service once.
+    # The background worker processes pending deletions.
     return get_deletion(operation_id)
+
+
+@app.post("/services/{service_name}/recovered")
+def service_recovered(service_name: str):
+    if service_name not in SERVICES:
+        raise HTTPException(
+            status_code=404,
+            detail="Unknown service",
+        )
+
+    with psycopg.connect(DATABASE_URL) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE deletion_targets
+                SET status = 'pending',
+                    next_attempt_at = NOW()
+                WHERE service_name = %s
+                  AND status = 'partial'
+                """,
+                (service_name,),
+            )
+            requeued = cursor.rowcount
+
+    return {
+        "service": service_name,
+        "requeued_deletions": requeued,
+    }
