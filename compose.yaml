@@ -51,6 +51,32 @@ services:
       retries: 20
       start_period: 2s
 
+  marketing:
+    build: ./services/marketing
+    depends_on:
+      marketing-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8003:8000"
+    environment:
+      DATABASE_URL: postgresql://cascade:local_dev_only@marketing-db:5432/marketing
+
+  marketing-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: cascade
+      POSTGRES_PASSWORD: local_dev_only
+      POSTGRES_DB: marketing
+    volumes:
+      - marketing-data:/var/lib/postgresql/data
+      - ./services/marketing/schema.sql:/docker-entrypoint-initdb.d/01-marketing-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cascade -d marketing"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+      start_period: 2s
+
   coordinator:
     build: ./services/coordinator
     depends_on:
@@ -90,4 +116,5 @@ services:
 volumes:
   shop-data:
   delivery-data:
+  marketing-data:
   coordinator-data:
