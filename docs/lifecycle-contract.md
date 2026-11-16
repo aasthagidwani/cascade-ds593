@@ -30,7 +30,8 @@ Each service database gets its own `user_lifecycle` table: `schema.apply(conn, "
    DELETE, TRUNCATE, renumbering, and any UPDATE of a deleted row.
 4. The table holds no personal data (id, status, timestamps, operation id); the deletion
    verifier allowlists it.
-5. READ COMMITTED only (see the box above).
+5. READ COMMITTED only (see the box above). Use a non-autocommit connection and keep the
+   transaction open through your writes: locks end with it, and autocommit releases them at once.
 
 ## What you get
 - A writer that got True holds a share lock; `mark_deleted` waits for it to commit, and the
@@ -53,4 +54,7 @@ with conn.transaction(), conn.cursor() as cur:          # deleter
     cur.execute("DELETE FROM orders WHERE user_id = %s", (user_id,))
 ```
 Keep the lock short: do no network calls between `lock_for_write` and commit, or deletion of
-that user waits for them. Re-running `schema.apply` on a live database briefly locks the table.
+that user waits for them (the deleter's lock is held until its commit, so writers wait out the
+whole deletion). Do not call `mark_deleted` for a user you already share-locked: two such
+transactions deadlock. Re-running `schema.apply` briefly locks the table. Needs PostgreSQL 14+.
+Test resets must drop the database, not TRUNCATE `user_lifecycle`.
