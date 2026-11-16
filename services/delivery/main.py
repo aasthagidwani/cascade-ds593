@@ -1,7 +1,8 @@
 import os
+from uuid import UUID
 
 import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
@@ -32,8 +33,112 @@ class NewShipment(BaseModel):
     shipment_id: int = Field(gt=0)
     user_id: int = Field(gt=0)
     order_id: int = Field(gt=0)
-    address: str = Field(min_length=1, max_length=300)
+    address: str | None = Field(default=None, min_length=1, max_length=300)
     co_owner_ids: list[int] = Field(default_factory=list)
+
+
+class IngestMessage(BaseModel):
+    msg_type: str = Field(min_length=1)
+    payload: dict
+
+
+@app.post("/ingest")
+def ingest_message(msg: IngestMessage, request: Request):
+    msg_id = request.headers.get("X-Msg-Id")
+    if msg_id is None:
+        raise HTTPException(
+            status_code=400,
+            detail="X-Msg-Id header is required",
+        )
+
+    try:
+        UUID(msg_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="X-Msg-Id must be a UUID",
+        )
+
+    payload = msg.payload or {}
+    shipment = payload
+    owner_ids = list(dict.fromkeys([shipment.get("user_id"), *shipment.get("co_owner_ids", [])]))
+
+    try:
+        with psycopg.connect(DATABASE_URL) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO processed_messages (msg_id)
+                    VALUES (%s)
+                    ON CONFLICT (msg_id) DO NOTHING
+                    """,
+                    (msg_id,),
+                )
+                if cursor.rowcount == 0:
+                    return {"status": "duplicate", "msg_id": msg_id}
+
+                cursor.execute(
+                    """
+                    INSERT INTO shipments
+                        (shipment_id, user_id, order_id, address)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (
+                        shipment.get("shipment_id"),
+                        shipment.get("user_id"),
+                        shipment.get("order_id"),
+                        shipment.get("address"),
+                    ),
+                )
+
+                for owner_id in owner_ids:
+                    cursor.execute(
+                        """
+                        INSERT INTO shipment_owners (shipment_id, user_id)
+                        VALUES (%s, %s)
+                        ON CONFLICT (shipment_id, user_id) DO NOTHING
+                        """,
+                        (shipment.get("shipment_id"), owner_id),
+                    )
+
+                    cursor.execute(
+                        """
+                        INSERT INTO user_state (user_id, status)
+                        VALUES (%s, 'active')
+                        ON CONFLICT (user_id) DO NOTHING
+                        """,
+                        (owner_id,),
+                    )
+
+                cursor.execute(
+                    """
+                    INSERT INTO lineage (
+                        local_table, local_id, source_service, source_table,
+                        source_id, msg_id, received_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, now())
+                    """,
+                    (
+                        "shipments",
+                        shipment.get("shipment_id"),
+                        "shop",
+                        "orders",
+                        shipment.get("order_id"),
+                        msg_id,
+                    ),
+                )
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(
+            status_code=409,
+            detail="A shipment with this ID already exists",
+        )
+    except psycopg.Error as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Database error: {exc}",
+        )
+
+    return {"status": "accepted", "msg_id": msg_id}
 
 
 @app.get("/users/{user_id}/state")

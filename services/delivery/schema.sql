@@ -9,11 +9,26 @@ CREATE TABLE IF NOT EXISTS shipments (
     shipment_id INTEGER PRIMARY KEY,
     user_id INTEGER NOT NULL,
     order_id INTEGER NOT NULL,
-    address TEXT NOT NULL
+    address TEXT
 );
 
 CREATE TABLE IF NOT EXISTS shipment_owners (
     shipment_id INTEGER NOT NULL REFERENCES shipments(shipment_id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL,
     PRIMARY KEY (shipment_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS processed_messages (
+    msg_id UUID PRIMARY KEY,
+    received_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS lineage (
+    local_table TEXT NOT NULL,
+    local_id INTEGER NOT NULL,
+    source_service TEXT NOT NULL,
+    source_table TEXT NOT NULL,
+    source_id INTEGER NOT NULL,
+    msg_id UUID NOT NULL,
+    received_at TIMESTAMPTZ DEFAULT now()
 );

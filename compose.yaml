@@ -9,6 +9,17 @@ services:
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@shop-db:5432/shop
 
+  shop-relay:
+    build: ./services/shop
+    command: ["python", "relay.py"]
+    depends_on:
+      shop-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://cascade:local_dev_only@shop-db:5432/shop
+      PYTHONUNBUFFERED: "1"
+    restart: unless-stopped
+
   shop-db:
     image: postgres:16
     environment:

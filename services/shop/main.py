@@ -1,4 +1,6 @@
+import json
 import os
+from uuid import uuid4
 
 import psycopg
 from psycopg.rows import dict_row
@@ -186,21 +188,31 @@ class NewOrder(BaseModel):
     order_id: int = Field(gt=0)
     user_id: int = Field(gt=0)
     product: str = Field(min_length=1, max_length=100)
+    address: str | None = Field(default=None, min_length=1, max_length=300)
     co_owner_ids: list[int] = Field(default_factory=list)
 
 
 @app.post("/orders", status_code=201)
 def create_order(order: NewOrder):
     owner_ids = list(dict.fromkeys([order.user_id, *order.co_owner_ids]))
+    msg_id = uuid4()
+    shipment_payload = {
+        "shipment_id": order.order_id,
+        "user_id": order.user_id,
+        "order_id": order.order_id,
+        "address": order.address,
+        "co_owner_ids": order.co_owner_ids,
+    }
+
     try:
         with psycopg.connect(DATABASE_URL) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    INSERT INTO orders (order_id, user_id, product)
-                    VALUES (%s, %s, %s)
+                    INSERT INTO orders (order_id, user_id, product, address)
+                    VALUES (%s, %s, %s, %s)
                     """,
-                    (order.order_id, order.user_id, order.product),
+                    (order.order_id, order.user_id, order.product, order.address),
                 )
 
                 for owner_id in owner_ids:
@@ -221,6 +233,23 @@ def create_order(order: NewOrder):
                         """,
                         (owner_id,),
                     )
+
+                cursor.execute(
+                    """
+                    INSERT INTO outbox (
+                        msg_id, dest_service, msg_type, owner_ids, payload, status,
+                        attempts, next_attempt_at, created_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, 'pending', 0, now(), now())
+                    """,
+                    (
+                        msg_id,
+                        "delivery",
+                        "shipment_created",
+                        owner_ids,
+                        json.dumps(shipment_payload),
+                    ),
+                )
     except psycopg.errors.UniqueViolation:
         raise HTTPException(
             status_code=409,
@@ -241,6 +270,7 @@ def create_order(order: NewOrder):
         "order_id": order.order_id,
         "user_id": order.user_id,
         "product": order.product,
+        "address": order.address,
         "co_owner_ids": order.co_owner_ids,
     }
 
