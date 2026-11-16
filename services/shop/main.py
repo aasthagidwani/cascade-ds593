@@ -12,6 +12,19 @@ DATABASE_URL = os.environ["DATABASE_URL"]
 
 @app.get("/health")
 def health():
+    try:
+        with psycopg.connect(
+            DATABASE_URL,
+            connect_timeout=3,
+        ) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+    except psycopg.OperationalError:
+        raise HTTPException(
+            status_code=503,
+            detail="Shop database is unavailable",
+        )
+
     return {"service": "shop", "status": "running"}
 
 
@@ -70,6 +83,11 @@ def create_user(user: NewUser):
             status_code=409,
             detail="A user with this ID already exists",
         )
+    except psycopg.Error as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Database error: {exc}",
+        )
 
     return {"user_id": user.user_id, "name": user.name}
 
@@ -100,6 +118,11 @@ def create_order(order: NewOrder):
         raise HTTPException(
             status_code=404,
             detail="This user does not exist",
+        )
+    except psycopg.Error as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Database error: {exc}",
         )
 
     return {

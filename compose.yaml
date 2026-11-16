@@ -1,6 +1,9 @@
 services:
   shop:
     build: ./services/shop
+    depends_on:
+      shop-db:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
     environment:
@@ -14,9 +17,19 @@ services:
       POSTGRES_DB: shop
     volumes:
       - shop-data:/var/lib/postgresql/data
+      - ./services/shop/schema.sql:/docker-entrypoint-initdb.d/01-shop-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cascade -d shop"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+      start_period: 2s
 
   delivery:
     build: ./services/delivery
+    depends_on:
+      delivery-db:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8001:8000"
     environment:
@@ -30,9 +43,19 @@ services:
       POSTGRES_DB: delivery
     volumes:
       - delivery-data:/var/lib/postgresql/data
+      - ./services/delivery/schema.sql:/docker-entrypoint-initdb.d/01-delivery-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cascade -d delivery"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+      start_period: 2s
 
   coordinator:
     build: ./services/coordinator
+    depends_on:
+      coordinator-db:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8002:8000"
     environment:
@@ -46,10 +69,20 @@ services:
       POSTGRES_DB: coordinator
     volumes:
       - coordinator-data:/var/lib/postgresql/data
+      - ./services/coordinator/schema.sql:/docker-entrypoint-initdb.d/01-coordinator-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cascade -d coordinator"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+      start_period: 2s
 
   coordinator-worker:
     build: ./services/coordinator
     command: [ "python", "worker.py" ]
+    depends_on:
+      coordinator-db:
+        condition: service_healthy
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@coordinator-db:5432/coordinator
     restart: unless-stopped
