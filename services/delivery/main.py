@@ -34,6 +34,32 @@ class NewShipment(BaseModel):
     address: str = Field(min_length=1, max_length=300)
 
 
+@app.get("/users/{user_id}/state")
+def get_user_state(user_id: int):
+    with psycopg.connect(
+        DATABASE_URL,
+        row_factory=dict_row,
+    ) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT user_id, status, created_at, tombstoned_at
+                FROM user_state
+                WHERE user_id = %s
+                """,
+                (user_id,),
+            )
+            user_state = cursor.fetchone()
+
+    if user_state is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User state not found",
+        )
+
+    return user_state
+
+
 @app.post("/shipments", status_code=201)
 def create_shipment(shipment: NewShipment):
     try:
@@ -51,6 +77,14 @@ def create_shipment(shipment: NewShipment):
                         shipment.order_id,
                         shipment.address,
                     ),
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO user_state (user_id, status)
+                    VALUES (%s, 'active')
+                    ON CONFLICT (user_id) DO NOTHING
+                    """,
+                    (shipment.user_id,),
                 )
     except psycopg.errors.UniqueViolation:
         raise HTTPException(
@@ -88,6 +122,16 @@ def delete_user(user_id: int):
                 (user_id,),
             )
             shipments_deleted = cursor.rowcount
+
+            cursor.execute(
+                """
+                INSERT INTO user_state (user_id, status, tombstoned_at)
+                VALUES (%s, 'deleted', now())
+                ON CONFLICT (user_id)
+                DO UPDATE SET status = 'deleted', tombstoned_at = now()
+                """,
+                (user_id,),
+            )
 
     return {
         "user_id": user_id,
