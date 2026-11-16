@@ -16,3 +16,9 @@ CREATE TABLE IF NOT EXISTS orders (
     product TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS order_owners (
+    order_id INTEGER NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    PRIMARY KEY (order_id, user_id)
+);
+

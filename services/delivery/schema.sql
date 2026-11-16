@@ -11,3 +11,9 @@ CREATE TABLE IF NOT EXISTS shipments (
     order_id INTEGER NOT NULL,
     address TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS shipment_owners (
+    shipment_id INTEGER NOT NULL REFERENCES shipments(shipment_id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    PRIMARY KEY (shipment_id, user_id)
+);

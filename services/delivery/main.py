@@ -27,11 +27,13 @@ def health():
 
     return {"service": "delivery", "status": "running"}
 
+
 class NewShipment(BaseModel):
     shipment_id: int = Field(gt=0)
     user_id: int = Field(gt=0)
     order_id: int = Field(gt=0)
     address: str = Field(min_length=1, max_length=300)
+    co_owner_ids: list[int] = Field(default_factory=list)
 
 
 @app.get("/users/{user_id}/state")
@@ -62,6 +64,7 @@ def get_user_state(user_id: int):
 
 @app.post("/shipments", status_code=201)
 def create_shipment(shipment: NewShipment):
+    owner_ids = list(dict.fromkeys([shipment.user_id, *shipment.co_owner_ids]))
     try:
         with psycopg.connect(DATABASE_URL) as connection:
             with connection.cursor() as cursor:
@@ -78,14 +81,25 @@ def create_shipment(shipment: NewShipment):
                         shipment.address,
                     ),
                 )
-                cursor.execute(
-                    """
-                    INSERT INTO user_state (user_id, status)
-                    VALUES (%s, 'active')
-                    ON CONFLICT (user_id) DO NOTHING
-                    """,
-                    (shipment.user_id,),
-                )
+
+                for owner_id in owner_ids:
+                    cursor.execute(
+                        """
+                        INSERT INTO shipment_owners (shipment_id, user_id)
+                        VALUES (%s, %s)
+                        ON CONFLICT (shipment_id, user_id) DO NOTHING
+                        """,
+                        (shipment.shipment_id, owner_id),
+                    )
+
+                    cursor.execute(
+                        """
+                        INSERT INTO user_state (user_id, status)
+                        VALUES (%s, 'active')
+                        ON CONFLICT (user_id) DO NOTHING
+                        """,
+                        (owner_id,),
+                    )
     except psycopg.errors.UniqueViolation:
         raise HTTPException(
             status_code=409,
@@ -93,6 +107,39 @@ def create_shipment(shipment: NewShipment):
         )
 
     return shipment.model_dump()
+
+
+@app.get("/shipments/{shipment_id}")
+def get_shipment(shipment_id: int):
+    with psycopg.connect(
+        DATABASE_URL,
+        row_factory=dict_row,
+    ) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT shipment_id, user_id, order_id, address
+                FROM shipments
+                WHERE shipment_id = %s
+                """,
+                (shipment_id,),
+            )
+            shipment = cursor.fetchone()
+
+            if shipment is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Shipment not found",
+                )
+
+            cursor.execute(
+                "SELECT user_id FROM shipment_owners WHERE shipment_id = %s ORDER BY user_id",
+                (shipment_id,),
+            )
+            owners = [row["user_id"] for row in cursor.fetchall()]
+
+    shipment["owners"] = owners
+    return shipment
 
 
 @app.get("/shipments")
@@ -111,15 +158,72 @@ def get_shipments():
             )
             shipments = cursor.fetchall()
 
+    for shipment in shipments:
+        with psycopg.connect(
+            DATABASE_URL,
+            row_factory=dict_row,
+        ) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT user_id FROM shipment_owners WHERE shipment_id = %s ORDER BY user_id",
+                    (shipment["shipment_id"],),
+                )
+                shipment["owners"] = [row["user_id"] for row in cursor.fetchall()]
+
     return {"shipments": shipments}
+
 
 @app.delete("/users/{user_id}")
 def delete_user(user_id: int):
     with psycopg.connect(DATABASE_URL) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                "DELETE FROM shipments WHERE user_id = %s",
+                "SELECT shipment_id FROM shipment_owners WHERE user_id = %s ORDER BY shipment_id",
                 (user_id,),
+            )
+            owned_shipments = [row[0] for row in cursor.fetchall()]
+
+            for shipment_id in owned_shipments:
+                cursor.execute(
+                    """
+                    SELECT user_id
+                    FROM shipment_owners
+                    WHERE shipment_id = %s AND user_id != %s
+                    ORDER BY user_id
+                    LIMIT 1
+                    """,
+                    (shipment_id, user_id),
+                )
+                replacement_owner = cursor.fetchone()
+                if replacement_owner is not None:
+                    cursor.execute(
+                        "UPDATE shipments SET user_id = %s WHERE shipment_id = %s AND user_id = %s",
+                        (replacement_owner[0], shipment_id, user_id),
+                    )
+
+            cursor.execute(
+                "DELETE FROM shipment_owners WHERE user_id = %s",
+                (user_id,),
+            )
+
+            cursor.execute(
+                """
+                SELECT shipment_id
+                FROM shipments s
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM shipment_owners so WHERE so.shipment_id = s.shipment_id
+                )
+                """
+            )
+            orphaned_shipments = [row[0] for row in cursor.fetchall()]
+
+            cursor.execute(
+                """
+                DELETE FROM shipments s
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM shipment_owners so WHERE so.shipment_id = s.shipment_id
+                )
+                """
             )
             shipments_deleted = cursor.rowcount
 
