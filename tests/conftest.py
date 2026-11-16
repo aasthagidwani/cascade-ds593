@@ -61,6 +61,56 @@ def db(empty_db):
 
 
 @pytest.fixture
+def make_db():
+    """Factory: make_db(*schema_modules) -> a new Database (modules applied); all dropped after the test."""
+    made = []
+
+    def make(*modules):
+        name = f"t_{uuid.uuid4().hex}"
+        with _admin() as admin:
+            admin.execute(f'CREATE DATABASE "{name}"')
+        made.append(Database(name))
+        if modules:
+            conn = made[-1].connect()
+            schema.apply(conn, *modules)
+            conn.close()
+        return made[-1]
+
+    yield make
+    for d in made:
+        with _admin() as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{d.name}" WITH (FORCE)')
+        d.close_all()
+
+
+@pytest.fixture
+def producer(make_db):
+    """Producer DB: lifecycle + outbox, and t_order standing in for a business table."""
+    d = make_db("lifecycle", "outbox")
+    conn = d.connect()
+    conn.execute("CREATE TABLE t_order (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL)")
+    conn.commit()
+    conn.close()
+    return d
+
+
+@pytest.fixture
+def consumer(make_db):
+    """Consumer DB (a separate database, as in deployment): lifecycle + inbox, and t_copy.
+
+    t_copy has no unique key, so a second application of one event shows up as an extra row.
+    """
+    d = make_db("lifecycle", "inbox")
+    conn = d.connect()
+    conn.execute(
+        "CREATE TABLE t_copy (event_id UUID NOT NULL, user_id INTEGER NOT NULL, v INTEGER NOT NULL)"
+    )
+    conn.commit()
+    conn.close()
+    return d
+
+
+@pytest.fixture
 def probe(db):
     """Autocommit connection for observing locks; every query sees live state."""
     return db.connect(autocommit=True)
