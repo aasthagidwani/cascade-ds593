@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS deletion_targets (
         REFERENCES deletion_tasks(operation_id),
     service_name TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending', 'completed')),
+        CHECK (status IN ('pending', 'completed', 'partial')),
     attempts INTEGER NOT NULL DEFAULT 0,
     next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     last_error TEXT,

@@ -1,3 +1,4 @@
+
 import logging
 import time
 from datetime import timedelta
@@ -9,6 +10,8 @@ from psycopg.rows import dict_row
 from main import DATABASE_URL, SERVICES
 
 logging.basicConfig(level=logging.INFO)
+
+MAX_ATTEMPTS = 5
 
 
 def process_one():
@@ -54,6 +57,13 @@ def process_one():
             attempts = target["attempts"] + 1
             succeeded = error_message is None
 
+            if succeeded:
+                status = "completed"
+            elif attempts >= MAX_ATTEMPTS:
+                status = "partial"
+            else:
+                status = "pending"
+
             # Increase the wait after failures, up to 30 seconds.
             delay = min(2 ** min(attempts, 5), 30)
 
@@ -71,7 +81,7 @@ def process_one():
                   AND service_name = %s
                 """,
                 (
-                    "completed" if succeeded else "pending",
+                    status,
                     attempts,
                     error_message,
                     timedelta(seconds=delay),
@@ -82,10 +92,11 @@ def process_one():
             )
 
     logging.info(
-        "User %s, service %s: %s",
+        "User %s, service %s: %s (attempt %s)",
         target["user_id"],
         target["service_name"],
-        "completed" if succeeded else "pending",
+        status,
+        attempts,
     )
     return True
 
