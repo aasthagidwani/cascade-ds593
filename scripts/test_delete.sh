@@ -92,7 +92,7 @@ done
 check_equals "coordinator status" "completed" "$(printf '%s' "$(curl -sS "http://127.0.0.1:8002/deletions/${OP_ID}")" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status","pending"))')"
 
 SHOP_LIVE_COUNT=$(docker compose exec -T shop-db psql -U cascade -d shop -Atqc "SELECT COUNT(*) FROM orders WHERE order_id IN (${SHARED_ORDER_ID}, ${SECOND_ORDER_ID}) AND user_id = ${COOWNER_ID};")
-check_equals "shop kept order count" "5" "$SHOP_LIVE_COUNT"
+check_equals "shop kept order count" "1" "$SHOP_LIVE_COUNT"
 
 SHOP_DELETED_COUNT=$(docker compose exec -T shop-db psql -U cascade -d shop -Atqc "SELECT COUNT(*) FROM orders WHERE order_id = ${SECOND_ORDER_ID};")
 check_equals "shop deleted second order count" "0" "$SHOP_DELETED_COUNT"
