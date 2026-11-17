@@ -13,11 +13,25 @@ DATABASE_URL = os.environ["DATABASE_URL"]
 SERVICES = {
     "shop": "http://shop:8000",
     "delivery": "http://delivery:8000",
+    "marketing": "http://marketing:8000",
 }
 
 
 @app.get("/health")
 def health():
+    try:
+        with psycopg.connect(
+            DATABASE_URL,
+            connect_timeout=3,
+        ) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+    except psycopg.OperationalError:
+        raise HTTPException(
+            status_code=503,
+            detail="Coordinator database is unavailable",
+        )
+
     return {"service": "coordinator", "status": "running"}
 
 
