@@ -218,8 +218,3 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
-PROMPTS.md
-CLAUDE.md
-AGENTS.md
-.cursor/
-.claude/

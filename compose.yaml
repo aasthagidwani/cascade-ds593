@@ -1,24 +1,10 @@
 services:
   shop:
     build: ./services/shop
-    depends_on:
-      shop-db:
-        condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@shop-db:5432/shop
-
-  shop-relay:
-    build: ./services/shop
-    command: ["python", "relay.py"]
-    depends_on:
-      shop-db:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://cascade:local_dev_only@shop-db:5432/shop
-      PYTHONUNBUFFERED: "1"
-    restart: unless-stopped
 
   shop-db:
     image: postgres:16
@@ -28,34 +14,13 @@ services:
       POSTGRES_DB: shop
     volumes:
       - shop-data:/var/lib/postgresql/data
-      - ./services/shop/schema.sql:/docker-entrypoint-initdb.d/01-shop-schema.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cascade -d shop"]
-      interval: 2s
-      timeout: 5s
-      retries: 20
-      start_period: 2s
 
   delivery:
     build: ./services/delivery
-    depends_on:
-      delivery-db:
-        condition: service_healthy
     ports:
       - "127.0.0.1:8001:8000"
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@delivery-db:5432/delivery
-
-  delivery-relay:
-    build: ./services/delivery
-    command: ["python", "relay.py"]
-    depends_on:
-      delivery-db:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://cascade:local_dev_only@delivery-db:5432/delivery
-      PYTHONUNBUFFERED: "1"
-    restart: unless-stopped
 
   delivery-db:
     image: postgres:16
@@ -65,45 +30,9 @@ services:
       POSTGRES_DB: delivery
     volumes:
       - delivery-data:/var/lib/postgresql/data
-      - ./services/delivery/schema.sql:/docker-entrypoint-initdb.d/01-delivery-schema.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cascade -d delivery"]
-      interval: 2s
-      timeout: 5s
-      retries: 20
-      start_period: 2s
-
-  marketing:
-    build: ./services/marketing
-    depends_on:
-      marketing-db:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:8003:8000"
-    environment:
-      DATABASE_URL: postgresql://cascade:local_dev_only@marketing-db:5432/marketing
-
-  marketing-db:
-    image: postgres:16
-    environment:
-      POSTGRES_USER: cascade
-      POSTGRES_PASSWORD: local_dev_only
-      POSTGRES_DB: marketing
-    volumes:
-      - marketing-data:/var/lib/postgresql/data
-      - ./services/marketing/schema.sql:/docker-entrypoint-initdb.d/01-marketing-schema.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cascade -d marketing"]
-      interval: 2s
-      timeout: 5s
-      retries: 20
-      start_period: 2s
 
   coordinator:
     build: ./services/coordinator
-    depends_on:
-      coordinator-db:
-        condition: service_healthy
     ports:
       - "127.0.0.1:8002:8000"
     environment:
@@ -117,20 +46,10 @@ services:
       POSTGRES_DB: coordinator
     volumes:
       - coordinator-data:/var/lib/postgresql/data
-      - ./services/coordinator/schema.sql:/docker-entrypoint-initdb.d/01-coordinator-schema.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cascade -d coordinator"]
-      interval: 2s
-      timeout: 5s
-      retries: 20
-      start_period: 2s
 
   coordinator-worker:
     build: ./services/coordinator
     command: [ "python", "worker.py" ]
-    depends_on:
-      coordinator-db:
-        condition: service_healthy
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@coordinator-db:5432/coordinator
     restart: unless-stopped
@@ -138,5 +57,4 @@ services:
 volumes:
   shop-data:
   delivery-data:
-  marketing-data:
   coordinator-data:

@@ -87,24 +87,6 @@ make down     # stop
 
 (Commands are available once Phase 0 is in.)
 
-## Running the tests
-
-From the project root, run the full clean-start regression suite:
-
-```bash
-./scripts/run_all.sh
-```
-
-The runner starts the stack once from a clean slate, then executes the scenarios in order:
-
-- `smoke.sh`
-- `test_sharing.sh`
-- `test_offline.sh`
-- `test_purge.sh`
-- `test_delete.sh`
-
-Each script prints `PASS` or `FAIL` for every check and exits nonzero on the first failure.
-
 ## Status
 
 | Phase | What | Status |
