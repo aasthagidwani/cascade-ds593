@@ -132,6 +132,24 @@ def delete_user(user_id: int):
             users_deleted = cursor.rowcount
 
             cursor.execute(
+                "SELECT msg_id, owner_ids FROM outbox WHERE status = 'pending'"
+            )
+            for msg_id, owners in cursor.fetchall():
+                if user_id not in owners:
+                    continue
+                remaining_owners = [owner for owner in owners if owner != user_id]
+                if remaining_owners:
+                    cursor.execute(
+                        "UPDATE outbox SET owner_ids = %s, status = 'pending' WHERE msg_id = %s",
+                        (remaining_owners, msg_id),
+                    )
+                else:
+                    cursor.execute(
+                        "UPDATE outbox SET owner_ids = %s, status = 'purged', next_attempt_at = NULL, last_error = 'deleted user removed from owners' WHERE msg_id = %s",
+                        ([], msg_id),
+                    )
+
+            cursor.execute(
                 """
                 INSERT INTO user_state (user_id, status, tombstoned_at)
                 VALUES (%s, 'deleted', now())

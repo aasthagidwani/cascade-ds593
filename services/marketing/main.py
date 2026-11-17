@@ -461,6 +461,18 @@ def delete_user(user_id: int):
 
             cursor.execute(
                 """
+                SELECT purchase_id
+                FROM purchases p
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM purchase_owners po WHERE po.purchase_id = p.purchase_id
+                )
+                ORDER BY purchase_id
+                """
+            )
+            deleted_purchases = [row[0] for row in cursor.fetchall()]
+
+            cursor.execute(
+                """
                 DELETE FROM purchases p
                 WHERE NOT EXISTS (
                     SELECT 1 FROM purchase_owners po WHERE po.purchase_id = p.purchase_id
@@ -468,6 +480,68 @@ def delete_user(user_id: int):
                 """
             )
             purchases_deleted = cursor.rowcount
+
+            if deleted_purchases:
+                cursor.execute(
+                    "DELETE FROM lineage WHERE local_table = 'purchases' AND local_id = ANY(%s)",
+                    (deleted_purchases,),
+                )
+
+            cursor.execute(
+                "SELECT event_id FROM delivery_event_owners WHERE user_id = %s ORDER BY event_id",
+                (user_id,),
+            )
+            owned_events = [row[0] for row in cursor.fetchall()]
+
+            for event_id in owned_events:
+                cursor.execute(
+                    """
+                    SELECT user_id
+                    FROM delivery_event_owners
+                    WHERE event_id = %s AND user_id != %s
+                    ORDER BY user_id
+                    LIMIT 1
+                    """,
+                    (event_id, user_id),
+                )
+                replacement_owner = cursor.fetchone()
+                if replacement_owner is not None:
+                    cursor.execute(
+                        "UPDATE delivery_events SET user_id = %s WHERE event_id = %s AND user_id = %s",
+                        (replacement_owner[0], event_id, user_id),
+                    )
+
+            cursor.execute(
+                "DELETE FROM delivery_event_owners WHERE user_id = %s",
+                (user_id,),
+            )
+
+            cursor.execute(
+                """
+                SELECT event_id
+                FROM delivery_events e
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM delivery_event_owners deo WHERE deo.event_id = e.event_id
+                )
+                ORDER BY event_id
+                """
+            )
+            deleted_events = [row[0] for row in cursor.fetchall()]
+
+            cursor.execute(
+                """
+                DELETE FROM delivery_events e
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM delivery_event_owners deo WHERE deo.event_id = e.event_id
+                )
+                """
+            )
+
+            if deleted_events:
+                cursor.execute(
+                    "DELETE FROM lineage WHERE local_table = 'delivery_events' AND local_id = ANY(%s)",
+                    (deleted_events,),
+                )
 
             cursor.execute(
                 "DELETE FROM profiles WHERE user_id = %s",
