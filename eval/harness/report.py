@@ -168,7 +168,8 @@ def rq2() -> str:
             "still be executed later, so an 'incomplete' deletion may have left no rows. Main's 5th and last attempt "
             "comes about 30 s after the first, so its 30 s outage result is borderline. "
             "The four stacks ran concurrently on one machine. "
-            "No writes happen during these faults, so RQ2 says nothing about write guards.\n\n")
+            "No writes happen during these faults, so RQ2 says nothing about write guards. RQ1 and RQ2 were run "
+            "before reset() began killing in-flight requests between trials; they recorded no harness errors.\n\n")
     text += table(["fault", "mode", "trials", "completed", "incomplete", "p50 total", "p95 total",
                    "p50 after recovery", "p95 after recovery", "service requests/deletion",
                    "rows left after completion", "rows left (incomplete)", "collateral"], detail)
@@ -178,7 +179,8 @@ def rq2() -> str:
 
 
 def rq3() -> str:
-    rows = load("rq3_*.json")
+    # Delete rows inside rq3_*.json come from older runs on data grown by the load tests; not used.
+    rows = [r for r in load("rq3_*.json") if r["op"] != "delete"] + load("rq3del_*.json")
     if not rows:
         return ""
     cells = defaultdict(list)
@@ -235,10 +237,43 @@ def rq3() -> str:
         fig.savefig(RESULTS / "rq3_latency.png")
         plt.close(fig)
 
-    text = "## RQ3 cost\n\nMedian over repetitions [min-max]. B = guards off, C = guards on.\n\n"
+    # Guard overhead: C minus B for the same size, operation, load and repetition. Sizes are combined
+    # within a repetition first, because only the repetitions are separate runs.
+    paired = {(r["mode"], r["users"], r["records"], r["op"], r["load"], r["repetition"]): r
+              for r in rows if r["op"] != "delete"}
+    differences = defaultdict(lambda: defaultdict(list))
+    for key, c in paired.items():
+        b = paired.get(("B", *key[1:]))
+        if key[0] == "C" and b:
+            differences[key[3], key[4]][key[5]].append((
+                c["p50_ms"] - b["p50_ms"], c["p95_ms"] - b["p95_ms"],
+                100 * (c["throughput"] / b["throughput"] - 1)))
+    overhead = []
+    for (op, level), by_repetition in sorted(differences.items()):
+        p50, p95, rate = ([statistics.median(x[i] for x in d) for d in by_repetition.values()] for i in range(3))
+        overhead.append([
+            op, level, len(p50), f"{statistics.median(p50):+.1f} [{min(p50):+.1f} to {max(p50):+.1f}]",
+            f"{statistics.median(p95):+.1f}",
+            f"{statistics.median(rate):+.0f}% [{min(rate):+.0f} to {max(rate):+.0f}]" if level == "closed8"
+            else "(fixed rate)",
+            f"{sum(v > 0 for v in p50)}/{len(p50)}"])
+
+    text = ("## RQ3 cost\n\nMedian over repetitions [min-max]. B = guards off, C = guards on. Relays are stopped "
+            "during measurement; each load point is 4 s after 1 s warm-up. The guards check writes only; the "
+            "reference implementation adds no read-path check, so the read rows are a control that shows the "
+            "noise level. That noise is small at fixed rates but large at closed8, where read differences can be "
+            "as big as the write differences, so closed8 overhead is the weaker evidence.\n\n")
+    if overhead:
+        text += ("### Guard overhead (C minus B per repetition, median over sizes)\n\n" + table(
+            ["operation", "load", "repetitions", "p50 ms", "p95 ms", "throughput", "repetitions with C slower"],
+            overhead) + "\n### All measurements\n\n")
     if latency:
         text += table(["users", "records", "operation", "load", "mode", "reps", "req/s", "p50 ms", "p95 ms", "errors"],
                       latency)
+    text += ("\n### Deletion cost (freshly seeded data)\n\nEnd-to-end time is a burst of 20 deletions through "
+             "one coordinator worker that polls every 1 s when idle; it varies with that timing and is not a "
+             "measure of guard cost. Main is not a proposal mode. Its coordinator gives up after 5 s while the "
+             "service keeps working, so its slow requests overlap.\n")
     text += "\n" + table(["users", "records", "mode", "reps", "direct delete ms (shop/delivery/marketing)",
                           "end-to-end median s", "completed", "service requests/deletion",
                           "metadata bytes/user"], deletion)

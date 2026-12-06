@@ -1,4 +1,7 @@
-"""RQ3: what does enforcement cost?   python -m harness.rq3 <repetition>
+"""RQ3: what does enforcement cost?   python -m harness.rq3 <repetition> [--deletions-only]
+
+Without the flag: request latency and throughput (rq3_<mode>_<n>.json). With it: deletion cost and
+metadata size on freshly seeded data (rq3del_<mode>_<n>.json), so load tests cannot inflate them.
 
 Run alone (no other stack under load), alternating B (guards off) and C (guards on) per repetition.
 Relays are stopped so each operation is measured by itself. Seeded per repetition.
@@ -147,16 +150,18 @@ def main():
         stack.control("delivery-relay", "kill")
         rng = load.rng
         base = {"mode": stack.MODE, "repetition": repetition, "users": users, "records": records}
-        if not deletions_only:
+        if deletions_only:
+            row = base | {"op": "delete", "metadata_bytes": metadata_bytes()} | deletion_cost(load, rng)
+            results.append(row)
+            print({k: v for k, v in row.items() if k != "metadata_bytes"}, flush=True)
+        else:
             for name, operation in operations(load, rng).items():
                 for level in LOADS:
                     row = base | {"op": name, "load": level} | measure(operation, level)
                     results.append(row)
                     print(row, flush=True)
-        row = base | {"op": "delete", "metadata_bytes": metadata_bytes()} | deletion_cost(load, rng)
-        results.append(row)
-        print({k: v for k, v in row.items() if k != "metadata_bytes"}, flush=True)
-        stack.save(f"rq3_{stack.MODE}_{repetition}", {"host": platform.platform(), "rows": results})
+        name = "rq3del" if deletions_only else "rq3"
+        stack.save(f"{name}_{stack.MODE}_{repetition}", {"host": platform.platform(), "rows": results})
     stack.reset()
 
 

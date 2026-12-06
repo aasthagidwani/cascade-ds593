@@ -10,10 +10,15 @@ Runs against a pinned copy of the team application (`main` @ 056393f); `services
 .\eval\run.ps1 C exec python -m harness.demo
 .\eval\run.ps1 C exec python -m harness.rq1 5        # correctness, 5 seeds
 .\eval\run.ps1 C exec python -m harness.rq2 5        # faults, 5 seeds
-.\eval\run.ps1 C exec python -m harness.rq3 0        # cost, repetition 0 (run with nothing else busy)
+.\eval\run.ps1 C exec python -m harness.rq3 0        # request cost, repetition 0 (nothing else busy)
+.\eval\run.ps1 C exec python -m harness.rq3 0 --deletions-only   # deletion cost and metadata size
 .\eval\run.ps1 C exec python -m harness.report       # results\SUMMARY.md and plots
 .\eval\run.ps1 C down
 ```
+
+Committed results were measured on one laptop: Intel Core Ultra 9 285H, 31 GiB RAM, Windows 11
+Home; Docker Desktop (engine 29.9.3) with 16 CPUs and 15 GiB; load generator, services and
+databases all on that machine.
 
 | Mode | Application | Retry limit | Write guards |
 |---|---|---|---|
