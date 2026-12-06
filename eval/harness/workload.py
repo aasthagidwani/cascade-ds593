@@ -133,12 +133,18 @@ class Workload:
                             copy.write_row(row)
             stack.query(service, "ANALYZE")
 
+        # One id per hop, shared by the sender's outbox and the receiver's dedupe and lineage rows,
+        # so that redelivering a bulk-loaded message really is a duplicate.
+        to_delivery = {oid: msg() for _, oid in orders}
+        to_marketing = {oid: msg() for _, oid in orders}
+        event = {oid: msg() for _, oid in orders}
+
         shop_msgs = []
         for uid, oid in orders:
             base = {"user_id": uid, "order_id": oid, "co_owner_ids": []}
-            shop_msgs.append((msg(), "delivery", "shipment_created", [uid],
+            shop_msgs.append((to_delivery[oid], "delivery", "shipment_created", [uid],
                               json.dumps(base | {"shipment_id": oid, "address": address(uid, oid)}), "sent"))
-            shop_msgs.append((msg(), "marketing", "purchase_created", [uid],
+            shop_msgs.append((to_marketing[oid], "marketing", "purchase_created", [uid],
                               json.dumps(base | {"purchase_id": oid, "product": product(uid, oid), "source": "shop"}),
                               "sent"))
         load("shop", [
@@ -154,9 +160,9 @@ class Workload:
         for uid, oid in orders:
             payload = {"shipment_id": oid, "user_id": uid, "order_id": oid,
                        "address": address(uid, oid), "co_owner_ids": []}
-            delivery_msgs.append((msg(), "marketing", "shipment_created", json.dumps([uid]),
+            delivery_msgs.append((event[oid], "marketing", "shipment_created", json.dumps([uid]),
                                   json.dumps(payload), "sent"))
-            delivery_lineage.append(("shipments", oid, "shop", "orders", oid, msg()))
+            delivery_lineage.append(("shipments", oid, "shop", "orders", oid, to_delivery[oid]))
         lineage_columns = "local_table, local_id, source_service, source_table, source_id, msg_id"
         load("delivery", [
             ("user_state", "user_id, status", states),
@@ -167,8 +173,8 @@ class Workload:
             ("outbox", "msg_id, dest_service, msg_type, owner_ids, payload, status", delivery_msgs),
         ])
 
-        marketing_lineage = [(t, o, src, st, o, msg()) for _, o in orders for t, src, st in
-                             (("purchases", "shop", "orders"), ("delivery_events", "delivery", "shipments"))]
+        marketing_lineage = [("purchases", o, "shop", "orders", o, to_marketing[o]) for _, o in orders]
+        marketing_lineage += [("delivery_events", o, "delivery", "shipments", o, event[o]) for _, o in orders]
         last = {u: o for u, o in orders}  # order ids increase, so the last write is the newest
         load("marketing", [
             ("user_state", "user_id, status", states),
