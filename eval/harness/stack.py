@@ -65,19 +65,27 @@ def tables(service: str) -> list[str]:
 
 
 def reset():
-    """Bring every process back, drop harness triggers, empty every table."""
+    """Stop all in-flight work, drop harness triggers, empty every table, start every process.
+
+    A request whose client timed out keeps running in the service, so processes are killed and their
+    database sessions ended first; otherwise it can write into the next trial.
+    """
     for process in PROCESSES:
-        control(process, "restore")
-    for service in DATABASES:
-        wait_for(lambda: healthy(service), what=f"{service} health")
+        control(process, "kill")
     for service in DATABASES:
         with db(service) as conn:
+            conn.execute("SELECT pg_terminate_backend(pid, 10000) FROM pg_stat_activity "
+                         "WHERE datname = current_database() AND pid <> pg_backend_pid()")
             conn.execute("DROP FUNCTION IF EXISTS eval_pause() CASCADE")
             conn.execute("DROP FUNCTION IF EXISTS eval_audit() CASCADE")
             conn.execute("DROP TABLE IF EXISTS eval_stale")
         names = ", ".join(tables(service))
         with db(service) as conn:
             conn.execute(f"TRUNCATE {names} CASCADE")
+    for process in PROCESSES:
+        control(process, "restore")
+    for service in DATABASES:
+        wait_for(lambda: healthy(service), what=f"{service} health")
 
 
 def drained() -> bool:
