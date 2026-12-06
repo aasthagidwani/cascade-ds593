@@ -163,7 +163,11 @@ def rq2() -> str:
 
     text = ("## RQ2 failures\n\nTimes in seconds, completed deletions only; incomplete ones are counted separately. "
             "A is the team's single-worker queue with one request per service and no retry, so requests the worker "
-            "has not reached yet when a fault ends still succeed. The four stacks ran concurrently on one machine. "
+            "has not reached yet when a fault ends still succeed. Because the task is stored, a request interrupted by "
+            "a coordinator restart is sent again (not counted in requests), also in A. A request that timed out can "
+            "still be executed later, so an 'incomplete' deletion may have left no rows. Main's 5th and last attempt "
+            "comes about 30 s after the first, so its 30 s outage result is borderline. "
+            "The four stacks ran concurrently on one machine. "
             "No writes happen during these faults, so RQ2 says nothing about write guards.\n\n")
     text += table(["fault", "mode", "trials", "completed", "incomplete", "p50 total", "p95 total",
                    "p50 after recovery", "p95 after recovery", "service requests/deletion",
