@@ -1,7 +1,8 @@
 """RQ1: does deletion finish correctly, and can data return?   python -m harness.rq1 [seeds]
 
 Each scenario starts from an empty stack, deletes through the coordinator and then asks the
-verifier what is still there for users whose deletion was reported complete.
+verifier what is still there: residue_rows for users whose deletion was reported complete, and
+rows_left_incomplete for users whose deletion never completed (never folded into a zero).
 """
 import collections
 import sys
@@ -17,12 +18,15 @@ from . import workload as w
 PAUSE_KEY = 424242
 
 
-def ingest(service, msg_type, payload, msg_id=None) -> int:
+def ingest(service, msg_type, payload, msg_id=None) -> str:
+    """What the receiver answered, e.g. "200 accepted" or "200 rejected"."""
     try:
-        return stack.http.post(stack.url(service, "/ingest"), json={"msg_type": msg_type, "payload": payload},
-                               headers={"X-Msg-Id": str(msg_id or uuid.uuid4())}).status_code
+        response = stack.http.post(stack.url(service, "/ingest"), json={"msg_type": msg_type, "payload": payload},
+                                   headers={"X-Msg-Id": str(msg_id or uuid.uuid4())})
     except httpx.HTTPError:
-        return 0
+        return "0 unreachable"
+    status = response.json().get("status", "") if response.status_code == 200 else ""
+    return f"{response.status_code} {status}".strip()
 
 
 def queued(source, uid=None) -> list[dict]:
@@ -31,9 +35,9 @@ def queued(source, uid=None) -> list[dict]:
     return [r for r in rows if uid is None or r["payload"].get("user_id") == uid]
 
 
-def deliver(messages, new_ids=False):
-    for m in messages:
-        ingest(m["dest_service"], m["msg_type"], m["payload"], None if new_ids else m["msg_id"])
+def deliver(messages, new_ids=False) -> list[str]:
+    return [f"{m['dest_service']}: " + ingest(m["dest_service"], m["msg_type"], m["payload"],
+                                               None if new_ids else m["msg_id"]) for m in messages]
 
 
 def readable(inventory, deleted) -> int:
@@ -58,6 +62,7 @@ def outcome(load, operations, requested: set[int]) -> dict:
         drained = False
     state = verifier.snapshot()
     left = verifier.residue(done, load.inventory.owner_of(), state)
+    unfinished = verifier.residue(requested - done, load.inventory.owner_of(), state)
     damaged = verifier.collateral(load.inventory, set(load.users) - requested, state)
     return {
         "requested": len(requested),
@@ -66,6 +71,7 @@ def outcome(load, operations, requested: set[int]) -> dict:
         "residue_rows": len(left),
         "residue_users": len({r["user_id"] for r in left}),
         "residue_by_table": collections.Counter(f"{r['service']}.{r['table']}" for r in left),
+        "rows_left_incomplete": len(unfinished),
         "stale_writes": len(verifier.stale_writes()),
         "readable": readable(load.inventory, done),
         "collateral": sum(".profiles " not in p for p in damaged),
@@ -107,8 +113,8 @@ def delayed_message(seed, relay, source):
               if stack.query(source, "SELECT 1 FROM outbox WHERE msg_id = %s AND status = 'pending'", (m["msg_id"],))]
     operation = delete_and_wait(victim)
     stack.control(relay, "restore")
-    deliver(copies)
-    return outcome(load, [operation], {victim})
+    answers = deliver(copies)
+    return outcome(load, [operation], {victim}) | {"answers": answers}
 
 
 def delayed_from_shop(seed):
@@ -125,8 +131,8 @@ def replay(seed, new_ids):
     victim = load.rng.choice(load.users)
     copies = queued("shop", victim) + queued("delivery", victim)
     operation = delete_and_wait(victim)
-    deliver(copies, new_ids)
-    return outcome(load, [operation], {victim})
+    answers = deliver(copies, new_ids)
+    return outcome(load, [operation], {victim}) | {"answers": answers}
 
 
 def duplicate_message(seed):
@@ -141,9 +147,8 @@ def late_api_write(seed):
     load = start(seed, 2)
     victim = load.rng.choice(load.users)
     operation = delete_and_wait(victim)
-    for write in (load.create_order, load.create_shipment, load.create_purchase):
-        write(victim)
-    return outcome(load, [operation], {victim})
+    answers = [write(victim) for write in (load.create_order, load.create_shipment, load.create_purchase)]
+    return outcome(load, [operation], {victim}) | {"answers": answers}
 
 
 def paused_write(seed, service, table, write):
@@ -156,7 +161,8 @@ def paused_write(seed, service, table, write):
         conn.execute(f"CREATE TRIGGER eval_pause AFTER INSERT ON {table} FOR EACH ROW EXECUTE FUNCTION eval_pause()")
     with stack.db(service) as holder:
         holder.execute("SELECT pg_advisory_lock(%s)", (PAUSE_KEY,))
-        writer = threading.Thread(target=write, args=(load, victim))
+        answers = []
+        writer = threading.Thread(target=lambda: answers.append(write(load, victim)))
         writer.start()
         stack.wait_for(lambda: stack.query(
             service, "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"), 5, what="paused write")
@@ -165,7 +171,7 @@ def paused_write(seed, service, table, write):
         waited = any(t["service_name"] == service and t["status"] != "completed" for t in w.targets([operation]))
         holder.execute("SELECT pg_advisory_unlock(%s)", (PAUSE_KEY,))
     writer.join()
-    return outcome(load, [operation], {victim}) | {"delete_waited": waited}
+    return outcome(load, [operation], {victim}) | {"delete_waited": waited, "answers": answers}
 
 
 def message(msg_type, uid, record):
@@ -176,7 +182,18 @@ def message(msg_type, uid, record):
 
 
 def ingest_write(service, msg_type):
-    return lambda load, uid: ingest(service, msg_type, message(msg_type, uid, next(load.ids)))
+    def write(load, uid):
+        record = next(load.ids)
+        # Tell the verifier what this message would create, so its lineage rows and reads count.
+        if msg_type == "purchase_created":
+            load.inventory.purchase(uid, record)
+        else:
+            if service == "delivery":
+                load.inventory.shipment(uid, record)
+            load.inventory.expected["marketing", "delivery_events", record] = (uid, {})
+        return ingest(service, msg_type, message(msg_type, uid, record))
+
+    return write
 
 
 PAUSED = {

@@ -4,7 +4,6 @@ python -m harness.demo [outage_seconds]     (40 s outlasts main's ~30 s retry wi
 """
 import sys
 import time
-import uuid
 
 from . import rq1, stack, verifier
 from . import workload as w
@@ -39,7 +38,6 @@ def main():
     print(f"3. marketing goes offline for {outage} s; user 1 asks for deletion")
     stack.control("marketing", "kill")
     operation = w.request_deletion(uid)
-    stack.control("shop-relay", "restore")
     started = time.monotonic()
     while time.monotonic() - started < outage:
         time.sleep(min(10, outage))
@@ -49,13 +47,14 @@ def main():
     stack.control("marketing", "restore")
     stack.wait_for(lambda: stack.healthy("marketing"), what="marketing")
     w.wait_terminal([operation], timeout=60)
+    stack.control("shop-relay", "restore")
     print(f"  {status(operation)}")
     show("data of user 1", uid, load)
 
     print("5. the delayed message finally arrives at delivery")
     response = stack.http.post(stack.url("delivery", "/ingest"), json={
         "msg_type": delayed["msg_type"], "payload": delayed["payload"]},
-        headers={"X-Msg-Id": str(uuid.uuid4() if stack.MODE == "unset" else delayed["msg_id"])})
+        headers={"X-Msg-Id": str(delayed["msg_id"])})
     print(f"  delivery answered {response.status_code} {response.json()}")
     time.sleep(3)
     show("data of user 1", uid, load)
