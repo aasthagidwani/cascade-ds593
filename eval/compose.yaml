@@ -1,0 +1,107 @@
+# Evaluation stack. Started by run.ps1, which sets APP / CASCADE_GUARDS / MAX_ATTEMPTS per mode
+# and a separate project name per mode. No host ports; the team's compose.yaml is untouched.
+x-db: &db
+  image: postgres:16
+  healthcheck:
+    test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "cascade"]
+    interval: 1s
+    timeout: 3s
+    retries: 60
+
+x-env: &env
+  PYTHONPATH: /rt
+  PYTHONUNBUFFERED: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  CASCADE_GUARDS: ${CASCADE_GUARDS:-0}
+
+x-api: &api
+  command: ["python", "/rt/supervisor.py", "--", "uvicorn", "evalapp:app", "--app-dir", "/app",
+            "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+  volumes: ["./runtime:/rt:ro"]
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+    interval: 1s
+    timeout: 5s
+    retries: 60
+
+services:
+  shop-db:
+    <<: *db
+    environment: { POSTGRES_USER: cascade, POSTGRES_PASSWORD: local_dev_only, POSTGRES_DB: shop }
+    volumes: ["./.build/${APP:-cascade}/services/shop/schema.sql:/docker-entrypoint-initdb.d/01.sql:ro"]
+  delivery-db:
+    <<: *db
+    environment: { POSTGRES_USER: cascade, POSTGRES_PASSWORD: local_dev_only, POSTGRES_DB: delivery }
+    volumes: ["./.build/${APP:-cascade}/services/delivery/schema.sql:/docker-entrypoint-initdb.d/01.sql:ro"]
+  marketing-db:
+    <<: *db
+    environment: { POSTGRES_USER: cascade, POSTGRES_PASSWORD: local_dev_only, POSTGRES_DB: marketing }
+    volumes: ["./.build/${APP:-cascade}/services/marketing/schema.sql:/docker-entrypoint-initdb.d/01.sql:ro"]
+  coordinator-db:
+    <<: *db
+    environment: { POSTGRES_USER: cascade, POSTGRES_PASSWORD: local_dev_only, POSTGRES_DB: coordinator }
+    volumes: ["./.build/${APP:-cascade}/services/coordinator/schema.sql:/docker-entrypoint-initdb.d/01.sql:ro"]
+
+  shop:
+    <<: *api
+    build: ./.build/${APP:-cascade}/services/shop
+    environment: { <<: *env, DATABASE_URL: "postgresql://cascade:local_dev_only@shop-db:5432/shop" }
+    depends_on: { shop-db: { condition: service_healthy } }
+  delivery:
+    <<: *api
+    build: ./.build/${APP:-cascade}/services/delivery
+    environment: { <<: *env, DATABASE_URL: "postgresql://cascade:local_dev_only@delivery-db:5432/delivery" }
+    depends_on: { delivery-db: { condition: service_healthy } }
+  marketing:
+    <<: *api
+    build: ./.build/${APP:-cascade}/services/marketing
+    environment: { <<: *env, DATABASE_URL: "postgresql://cascade:local_dev_only@marketing-db:5432/marketing" }
+    depends_on: { marketing-db: { condition: service_healthy } }
+  coordinator:
+    <<: *api
+    build: ./.build/${APP:-cascade}/services/coordinator
+    environment: { <<: *env, DATABASE_URL: "postgresql://cascade:local_dev_only@coordinator-db:5432/coordinator" }
+    depends_on: { coordinator-db: { condition: service_healthy } }
+
+  # The relays send one message per second per process; several processes (safe: SKIP LOCKED)
+  # keep experiment setup short without changing relay code.
+  shop-relay:
+    build: ./.build/${APP:-cascade}/services/shop
+    command: ["python", "/rt/supervisor.py", "--workers", "10", "--", "python", "/app/relay.py"]
+    volumes: ["./runtime:/rt:ro"]
+    environment: { <<: *env, DATABASE_URL: "postgresql://cascade:local_dev_only@shop-db:5432/shop" }
+    depends_on: { shop-db: { condition: service_healthy } }
+  delivery-relay:
+    build: ./.build/${APP:-cascade}/services/delivery
+    command: ["python", "/rt/supervisor.py", "--workers", "10", "--", "python", "/app/relay.py"]
+    volumes: ["./runtime:/rt:ro"]
+    environment: { <<: *env, DATABASE_URL: "postgresql://cascade:local_dev_only@delivery-db:5432/delivery" }
+    depends_on: { delivery-db: { condition: service_healthy } }
+  coordinator-worker:
+    build: ./.build/${APP:-cascade}/services/coordinator
+    command: ["python", "/rt/supervisor.py", "--", "python", "/rt/run_worker.py"]
+    volumes: ["./runtime:/rt:ro"]
+    environment:
+      <<: *env
+      DATABASE_URL: "postgresql://cascade:local_dev_only@coordinator-db:5432/coordinator"
+      MAX_ATTEMPTS: ${MAX_ATTEMPTS:-5}
+    depends_on: { coordinator-db: { condition: service_healthy } }
+
+  runner:
+    build: ./runner
+    profiles: ["run"]
+    volumes: ["./:/eval"]
+    working_dir: /eval
+    environment:
+      PYTHONPATH: /eval
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      EVAL_MODE: ${EVAL_MODE:-unset}
+    depends_on:
+      shop: { condition: service_healthy }
+      delivery: { condition: service_healthy }
+      marketing: { condition: service_healthy }
+      coordinator: { condition: service_healthy }
+      shop-relay: { condition: service_started }
+      delivery-relay: { condition: service_started }
+      coordinator-worker: { condition: service_started }
