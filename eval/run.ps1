@@ -2,11 +2,11 @@
 #   .\eval\run.ps1 C up
 #   .\eval\run.ps1 C exec python -m harness.demo
 # Run .\eval\prepare.ps1 once first.
-param(
-    [Parameter(Mandatory)][ValidateSet("main", "A", "B", "C")][string]$Mode,
-    [Parameter(Mandatory)][ValidateSet("up", "down", "exec")][string]$Action,
-    [Parameter(ValueFromRemainingArguments)][string[]]$Rest
-)
+# No param() block: PowerShell would read "python -m" as an abbreviation of a -Mode parameter.
+$Mode, $Action, $Rest = $args
+if ($Mode -notin "main", "A", "B", "C" -or $Action -notin "up", "down", "exec") {
+    throw "usage: run.ps1 <main|A|B|C> <up|down|exec ...>"
+}
 $settings = @{
     main = @{ APP = "main";    CASCADE_GUARDS = "0"; MAX_ATTEMPTS = "5" }        # team code as is
     A    = @{ APP = "cascade"; CASCADE_GUARDS = "0"; MAX_ATTEMPTS = "1" }        # one-shot requests
