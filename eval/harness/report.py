@@ -273,7 +273,9 @@ def rq3() -> str:
     text += ("\n### Deletion cost (freshly seeded data)\n\nEnd-to-end time is a burst of 20 deletions through "
              "one coordinator worker that polls every 1 s when idle; it varies with that timing and is not a "
              "measure of guard cost. Main is not a proposal mode. Its coordinator gives up after 5 s while the "
-             "service keeps working, so its slow requests overlap.\n")
+             "service keeps working, so its slow requests overlap. At 10000 users with 5 records, main has fewer "
+             "repetitions than at the other sizes because a direct marketing delete in the others took longer than "
+             "the harness's 30 s timeout, so its figure there understates the cost.\n")
     text += "\n" + table(["users", "records", "mode", "reps", "direct delete ms (shop/delivery/marketing)",
                           "end-to-end median s", "completed", "service requests/deletion",
                           "metadata bytes/user"], deletion)

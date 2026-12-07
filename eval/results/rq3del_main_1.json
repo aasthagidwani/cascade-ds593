@@ -1,0 +1,89 @@
+{
+ "host": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+ "rows": [
+  {
+   "mode": "main",
+   "repetition": 1,
+   "users": 1000,
+   "records": 1,
+   "op": "delete",
+   "metadata_bytes": {
+    "shop.user_state": 131072,
+    "delivery.lineage": 196608,
+    "delivery.processed_messages": 139264,
+    "delivery.user_state": 131072,
+    "marketing.lineage": 360448,
+    "marketing.processed_messages": 229376,
+    "marketing.user_state": 131072,
+    "coordinator.deletion_targets": 16384,
+    "coordinator.deletion_tasks": 8192
+   },
+   "direct_median_ms": {
+    "shop": 16.79,
+    "delivery": 15.28,
+    "marketing": 614.14
+   },
+   "completed": 20,
+   "requested": 20,
+   "median_s": 7.319,
+   "max_s": 13.419,
+   "requests_per_deletion": 3.0
+  },
+  {
+   "mode": "main",
+   "repetition": 1,
+   "users": 1000,
+   "records": 5,
+   "op": "delete",
+   "metadata_bytes": {
+    "shop.user_state": 131072,
+    "delivery.lineage": 688128,
+    "delivery.processed_messages": 729088,
+    "delivery.user_state": 131072,
+    "marketing.lineage": 1212416,
+    "marketing.processed_messages": 1351680,
+    "marketing.user_state": 131072,
+    "coordinator.deletion_targets": 16384,
+    "coordinator.deletion_tasks": 8192
+   },
+   "direct_median_ms": {
+    "shop": 19.65,
+    "delivery": 19.15,
+    "marketing": 724.59
+   },
+   "completed": 20,
+   "requested": 20,
+   "median_s": 6.711,
+   "max_s": 12.467,
+   "requests_per_deletion": 3.0
+  },
+  {
+   "mode": "main",
+   "repetition": 1,
+   "users": 10000,
+   "records": 1,
+   "op": "delete",
+   "metadata_bytes": {
+    "shop.user_state": 1196032,
+    "delivery.lineage": 1212416,
+    "delivery.processed_messages": 1359872,
+    "delivery.user_state": 1196032,
+    "marketing.lineage": 2260992,
+    "marketing.processed_messages": 2301952,
+    "marketing.user_state": 1196032,
+    "coordinator.deletion_targets": 16384,
+    "coordinator.deletion_tasks": 8192
+   },
+   "direct_median_ms": {
+    "shop": 17.08,
+    "delivery": 16.49,
+    "marketing": 10700.41
+   },
+   "completed": 0,
+   "requested": 20,
+   "median_s": null,
+   "max_s": null,
+   "requests_per_deletion": 5.05
+  }
+ ]
+}
