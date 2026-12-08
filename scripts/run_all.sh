@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ "${COMPOSE_PROJECT_NAME:-}" != cascade-guard-test-* ]]; then
+    echo "FAIL: Run this suite in an isolated test project."
+    echo 'Set COMPOSE_PROJECT_NAME=cascade-guard-test-$(date +%s)'
+    exit 1
+fi
+
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
@@ -35,5 +41,17 @@ bash "$ROOT_DIR/scripts/test_purge.sh"
 
 echo "=== running test_delete.sh ==="
 bash "$ROOT_DIR/scripts/test_delete.sh"
+
+echo "=== running test_concurrency.py ==="
+python3 "$ROOT_DIR/scripts/test_concurrency.py"
+
+echo "=== running test_write_guards.py ==="
+python3 "$ROOT_DIR/scripts/test_write_guards.py"
+
+echo "=== running test_recovery.py ==="
+python3 "$ROOT_DIR/scripts/test_recovery.py"
+
+echo "=== running test_backlog.py ==="
+python3 "$ROOT_DIR/scripts/test_backlog.py"
 
 echo "PASS: all regression checks passed"

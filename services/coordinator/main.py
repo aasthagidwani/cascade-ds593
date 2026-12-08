@@ -138,3 +138,47 @@ def service_recovered(service_name: str):
         "service": service_name,
         "requeued_deletions": requeued,
     }
+
+
+@app.get("/services/{service_name}/pending")
+def get_pending_deletions(service_name: str):
+    if service_name not in SERVICES:
+        raise HTTPException(
+            status_code=404,
+            detail="Unknown service",
+        )
+
+    try:
+        with psycopg.connect(
+            DATABASE_URL,
+            row_factory=dict_row,
+            connect_timeout=3,
+        ) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT task.operation_id, task.user_id
+                    FROM deletion_tasks AS task
+                    JOIN deletion_targets AS target
+                      ON task.operation_id = target.operation_id
+                    WHERE target.service_name = %s
+                      AND target.status IN ('pending', 'partial')
+                    ORDER BY task.created_at, task.operation_id
+                    """,
+                    (service_name,),
+                )
+                tasks = cursor.fetchall()
+
+    except psycopg.OperationalError:
+        raise HTTPException(
+            status_code=503,
+            detail="Coordinator database is unavailable",
+        )
+
+    return [
+        {
+            "operation_id": str(task["operation_id"]),
+            "user_id": task["user_id"],
+        }
+        for task in tasks
+    ]
