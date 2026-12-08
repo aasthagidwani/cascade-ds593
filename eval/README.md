@@ -84,15 +84,17 @@ git diff 056393f origin/main --stat -- services compose.yaml   # what changed si
 `final` results are written next to the others as `rq1_final.json` / `rq2_final.json`, with the
 measured commit in `results/FINAL_REF`. Compare them with mode C. Notes in `SUMMARY.md` about how
 and when the runs were made refer to the main, A, B and C runs only. `FINAL_REF` records the last
-`prepare`, so after preparing another commit run `up` again and repeat both experiments.
+`prepare`, so after preparing another commit run `down`, then `up` (which also recreates the
+databases), and repeat both experiments.
 
 Rerun request cost (`rq3`) only if the request or delete path of a service changed; to compare
 fairly, run `final` and C alternately on an otherwise idle machine. Branch `pasta` at `64685d7`
 does change it (a readiness check on every request, startup catch-up of missed deletions, relays
 that wait for readiness), so if that lands, rerun `rq3` as well as `rq1` and `rq2`.
 
-The storage table has no run for 10000 users with 5 records. `harness.storage` measures all four
-sizes from the start and overwrites `results/rq3tomb_C.json`; allow about two hours.
+The storage table has no run for 10000 users with 5 records: that run was stopped before it
+finished. `harness.storage` measures all four sizes from the start and overwrites
+`results/rq3tomb_C.json`; the fourth size is by far the slowest and its duration is not known.
 
 ## Limitations
 

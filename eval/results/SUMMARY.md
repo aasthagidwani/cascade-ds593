@@ -281,7 +281,7 @@ End-to-end time is a burst of 20 deletions through one coordinator worker that p
 
 Bytes per deleted user, including indexes, one run per size. 'Compacted' is after VACUUM FULL; 'before vacuum' is what PostgreSQL held right after the last deletion and depends on autovacuum timing. 'Empty tables' is the fixed size of tables with no rows left. Tombstones and dedupe ids are never expired by this implementation. Backups and write-ahead logs are not measured.
 
-Not measured: 10000 users x 5 records (that run was stopped before it finished).
+Not measured for C + guards: 10000 users x 5 records.
 
 | users | records | mode | rows with user data (verifier) | rows in other tables | tombstones | dedupe ids | coordinator records | empty tables | total compacted | total before deletion (all data) | total before vacuum |
 |---|---|---|---|---|---|---|---|---|---|---|---|
