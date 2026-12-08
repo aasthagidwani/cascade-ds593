@@ -1,0 +1,1607 @@
+[
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "quiet",
+  "requested": 3,
+  "completed": 3,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "delayed_from_shop",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 11,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 2,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 7,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "delivery: 200 accepted",
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "delayed_from_delivery",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 2,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "duplicate_message",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "marketing: 200 duplicate",
+   "delivery: 200 duplicate",
+   "marketing: 200 duplicate"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "old_record_republished",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 12,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 3,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 7,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "delivery: 200 accepted",
+   "marketing: 200 accepted",
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "late_api_write",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 5,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 5,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   404,
+   201,
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "paused_shop_order",
+  "requested": 1,
+  "completed": 0,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 20,
+  "stale_writes": 7,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": true,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "paused_delivery_api",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 2,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "paused_delivery_ingest",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 7,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 2,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "paused_marketing_api",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 1,
+  "readable": 2,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "paused_marketing_purchase",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.lineage": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": true,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "paused_marketing_event",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 0,
+  "scenario": "concurrent_traffic",
+  "requested": 10,
+  "completed": 10,
+  "drained": true,
+  "residue_rows": 92,
+  "residue_users": 9,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 11,
+   "delivery.shipments": 11,
+   "marketing.delivery_event_owners": 3,
+   "marketing.delivery_events": 3,
+   "marketing.lineage": 13,
+   "marketing.profiles": 9,
+   "marketing.purchase_owners": 20,
+   "marketing.purchases": 20
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 77,
+  "readable": 40,
+  "collateral": 0,
+  "profile_drift": 0,
+  "writes": 176
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "quiet",
+  "requested": 3,
+  "completed": 3,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "delayed_from_shop",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 11,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 2,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 7,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "delivery: 200 accepted",
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "delayed_from_delivery",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 2,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "duplicate_message",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "marketing: 200 duplicate",
+   "delivery: 200 duplicate",
+   "marketing: 200 duplicate"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "old_record_republished",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 12,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 3,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 7,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "marketing: 200 accepted",
+   "delivery: 200 accepted",
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "late_api_write",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 5,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 5,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   404,
+   201,
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "paused_shop_order",
+  "requested": 1,
+  "completed": 0,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 20,
+  "stale_writes": 7,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": true,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "paused_delivery_api",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 2,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "paused_delivery_ingest",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 7,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 2,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "paused_marketing_api",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 1,
+  "readable": 2,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "paused_marketing_purchase",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.lineage": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": true,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "paused_marketing_event",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 1,
+  "scenario": "concurrent_traffic",
+  "requested": 10,
+  "completed": 10,
+  "drained": true,
+  "residue_rows": 85,
+  "residue_users": 9,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 15,
+   "delivery.shipments": 15,
+   "marketing.delivery_event_owners": 4,
+   "marketing.delivery_events": 4,
+   "marketing.lineage": 11,
+   "marketing.profiles": 8,
+   "marketing.purchase_owners": 13,
+   "marketing.purchases": 13
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 72,
+  "readable": 36,
+  "collateral": 0,
+  "profile_drift": 0,
+  "writes": 176
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "quiet",
+  "requested": 3,
+  "completed": 3,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "delayed_from_shop",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 11,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 2,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 7,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "delivery: 200 accepted",
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "delayed_from_delivery",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 2,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "duplicate_message",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "marketing: 200 duplicate",
+   "delivery: 200 duplicate",
+   "marketing: 200 duplicate"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "old_record_republished",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 12,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 3,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 7,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "delivery: 200 accepted",
+   "marketing: 200 accepted",
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "late_api_write",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 5,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 5,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   404,
+   201,
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "paused_shop_order",
+  "requested": 1,
+  "completed": 0,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 20,
+  "stale_writes": 7,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": true,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "paused_delivery_api",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 2,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "paused_delivery_ingest",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 7,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 2,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "paused_marketing_api",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 1,
+  "readable": 2,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "paused_marketing_purchase",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.lineage": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": true,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "paused_marketing_event",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 2,
+  "scenario": "concurrent_traffic",
+  "requested": 10,
+  "completed": 10,
+  "drained": true,
+  "residue_rows": 112,
+  "residue_users": 9,
+  "residue_by_table": {
+   "delivery.lineage": 6,
+   "delivery.outbox": 6,
+   "delivery.shipment_owners": 18,
+   "delivery.shipments": 18,
+   "marketing.delivery_event_owners": 5,
+   "marketing.delivery_events": 5,
+   "marketing.lineage": 15,
+   "marketing.profiles": 7,
+   "marketing.purchase_owners": 16,
+   "marketing.purchases": 16
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 85,
+  "readable": 41,
+  "collateral": 0,
+  "profile_drift": 0,
+  "writes": 176
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "quiet",
+  "requested": 3,
+  "completed": 3,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "delayed_from_shop",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 11,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 2,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 7,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "delivery: 200 accepted",
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "delayed_from_delivery",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 2,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "duplicate_message",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "delivery: 200 duplicate",
+   "marketing: 200 duplicate",
+   "marketing: 200 duplicate"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "old_record_republished",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 12,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 3,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 7,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "marketing: 200 accepted",
+   "delivery: 200 accepted",
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "late_api_write",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 5,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 5,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   404,
+   201,
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "paused_shop_order",
+  "requested": 1,
+  "completed": 0,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 20,
+  "stale_writes": 7,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": true,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "paused_delivery_api",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 2,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "paused_delivery_ingest",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 7,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 2,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "paused_marketing_api",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 1,
+  "readable": 2,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "paused_marketing_purchase",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.lineage": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": true,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "paused_marketing_event",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 3,
+  "scenario": "concurrent_traffic",
+  "requested": 10,
+  "completed": 10,
+  "drained": true,
+  "residue_rows": 107,
+  "residue_users": 9,
+  "residue_by_table": {
+   "delivery.lineage": 3,
+   "delivery.outbox": 3,
+   "delivery.shipment_owners": 19,
+   "delivery.shipments": 19,
+   "marketing.delivery_event_owners": 7,
+   "marketing.delivery_events": 7,
+   "marketing.lineage": 10,
+   "marketing.profiles": 9,
+   "marketing.purchase_owners": 15,
+   "marketing.purchases": 15
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 91,
+  "readable": 43,
+  "collateral": 0,
+  "profile_drift": 0,
+  "writes": 175
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "quiet",
+  "requested": 3,
+  "completed": 3,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "delayed_from_shop",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 11,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 2,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 7,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "delivery: 200 accepted",
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "delayed_from_delivery",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 2,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "duplicate_message",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "delivery: 200 duplicate",
+   "marketing: 200 duplicate",
+   "marketing: 200 duplicate"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "old_record_republished",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 12,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 3,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 7,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   "marketing: 200 accepted",
+   "delivery: 200 accepted",
+   "marketing: 200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "late_api_write",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 5,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 5,
+  "readable": 3,
+  "collateral": 0,
+  "profile_drift": 0,
+  "answers": [
+   404,
+   201,
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "paused_shop_order",
+  "requested": 1,
+  "completed": 0,
+  "drained": true,
+  "residue_rows": 0,
+  "residue_users": 0,
+  "residue_by_table": {},
+  "rows_left_incomplete": 20,
+  "stale_writes": 7,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": true,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "paused_delivery_api",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 2,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "paused_delivery_ingest",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 7,
+  "residue_users": 1,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 1,
+   "delivery.shipments": 1,
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 2,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "paused_marketing_api",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.profiles": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 1,
+  "readable": 2,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   201
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "paused_marketing_purchase",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.lineage": 1,
+   "marketing.purchase_owners": 1,
+   "marketing.purchases": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 1,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": true,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "paused_marketing_event",
+  "requested": 1,
+  "completed": 1,
+  "drained": true,
+  "residue_rows": 3,
+  "residue_users": 1,
+  "residue_by_table": {
+   "marketing.delivery_event_owners": 1,
+   "marketing.delivery_events": 1,
+   "marketing.lineage": 1
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 0,
+  "readable": 0,
+  "collateral": 0,
+  "profile_drift": 0,
+  "delete_waited": false,
+  "answers": [
+   "200 accepted"
+  ]
+ },
+ {
+  "mode": "A",
+  "seed": 4,
+  "scenario": "concurrent_traffic",
+  "requested": 10,
+  "completed": 10,
+  "drained": true,
+  "residue_rows": 88,
+  "residue_users": 9,
+  "residue_by_table": {
+   "delivery.lineage": 1,
+   "delivery.outbox": 1,
+   "delivery.shipment_owners": 13,
+   "delivery.shipments": 13,
+   "marketing.delivery_event_owners": 5,
+   "marketing.delivery_events": 5,
+   "marketing.lineage": 6,
+   "marketing.profiles": 8,
+   "marketing.purchase_owners": 18,
+   "marketing.purchases": 18
+  },
+  "rows_left_incomplete": 0,
+  "stale_writes": 78,
+  "readable": 39,
+  "collateral": 0,
+  "profile_drift": 0,
+  "writes": 176
+ }
+]

@@ -1,0 +1,117 @@
+{
+ "host": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+ "rows": [
+  {
+   "mode": "C",
+   "repetition": 1,
+   "users": 1000,
+   "records": 1,
+   "op": "delete",
+   "metadata_bytes": {
+    "shop.user_state": 131072,
+    "delivery.lineage": 196608,
+    "delivery.processed_messages": 139264,
+    "delivery.user_state": 131072,
+    "marketing.lineage": 360448,
+    "marketing.processed_messages": 229376,
+    "marketing.user_state": 131072,
+    "coordinator.deletion_targets": 16384,
+    "coordinator.deletion_tasks": 8192
+   },
+   "direct_median_ms": {
+    "shop": 16.22,
+    "delivery": 15.77,
+    "marketing": 18.57
+   },
+   "completed": 20,
+   "requested": 20,
+   "median_s": 0.981,
+   "max_s": 1.738,
+   "requests_per_deletion": 3.0
+  },
+  {
+   "mode": "C",
+   "repetition": 1,
+   "users": 1000,
+   "records": 5,
+   "op": "delete",
+   "metadata_bytes": {
+    "shop.user_state": 131072,
+    "delivery.lineage": 688128,
+    "delivery.processed_messages": 729088,
+    "delivery.user_state": 131072,
+    "marketing.lineage": 1212416,
+    "marketing.processed_messages": 1351680,
+    "marketing.user_state": 131072,
+    "coordinator.deletion_targets": 16384,
+    "coordinator.deletion_tasks": 8192
+   },
+   "direct_median_ms": {
+    "shop": 23.56,
+    "delivery": 24.84,
+    "marketing": 25.07
+   },
+   "completed": 20,
+   "requested": 20,
+   "median_s": 1.551,
+   "max_s": 2.495,
+   "requests_per_deletion": 3.0
+  },
+  {
+   "mode": "C",
+   "repetition": 1,
+   "users": 10000,
+   "records": 1,
+   "op": "delete",
+   "metadata_bytes": {
+    "shop.user_state": 1196032,
+    "delivery.lineage": 1212416,
+    "delivery.processed_messages": 1359872,
+    "delivery.user_state": 1196032,
+    "marketing.lineage": 2260992,
+    "marketing.processed_messages": 2301952,
+    "marketing.user_state": 1196032,
+    "coordinator.deletion_targets": 16384,
+    "coordinator.deletion_tasks": 8192
+   },
+   "direct_median_ms": {
+    "shop": 28.93,
+    "delivery": 24.12,
+    "marketing": 28.91
+   },
+   "completed": 20,
+   "requested": 20,
+   "median_s": 1.861,
+   "max_s": 2.932,
+   "requests_per_deletion": 3.0
+  },
+  {
+   "mode": "C",
+   "repetition": 1,
+   "users": 10000,
+   "records": 5,
+   "op": "delete",
+   "metadata_bytes": {
+    "shop.user_state": 811008,
+    "delivery.lineage": 4366336,
+    "delivery.processed_messages": 4882432,
+    "delivery.user_state": 811008,
+    "marketing.lineage": 9601024,
+    "marketing.processed_messages": 10100736,
+    "marketing.user_state": 1196032,
+    "coordinator.deletion_targets": 16384,
+    "coordinator.deletion_tasks": 8192
+   },
+   "direct_median_ms": {
+    "shop": 72.11,
+    "delivery": 64.54,
+    "marketing": 93.25
+   },
+   "completed": 20,
+   "requested": 20,
+   "median_s": 3.364,
+   "max_s": 5.825,
+   "requests_per_deletion": 3.0
+  }
+ ]
+}
