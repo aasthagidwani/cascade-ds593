@@ -36,4 +36,7 @@ bash "$ROOT_DIR/scripts/test_purge.sh"
 echo "=== running test_delete.sh ==="
 bash "$ROOT_DIR/scripts/test_delete.sh"
 
+echo "=== running test_catchup.sh ==="
+bash "$ROOT_DIR/scripts/test_catchup.sh"
+
 echo "PASS: all regression checks passed"
