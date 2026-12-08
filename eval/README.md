@@ -70,6 +70,7 @@ automatic requeue once the service is healthy (mode C retries without limit).
 Once the final application is merged:
 
 ```powershell
+git fetch origin
 git diff 056393f origin/main --stat -- services compose.yaml   # what changed since the measurements
 .\eval\prepare.ps1 -Final origin/main
 .\eval\run.ps1 final up
@@ -82,7 +83,8 @@ git diff 056393f origin/main --stat -- services compose.yaml   # what changed si
 
 `final` results are written next to the others as `rq1_final.json` / `rq2_final.json`, with the
 measured commit in `results/FINAL_REF`. Compare them with mode C. Notes in `SUMMARY.md` about how
-and when the runs were made refer to the main, A, B and C runs only.
+and when the runs were made refer to the main, A, B and C runs only. `FINAL_REF` records the last
+`prepare`, so after preparing another commit run `up` again and repeat both experiments.
 
 Rerun request cost (`rq3`) only if the request or delete path of a service changed; to compare
 fairly, run `final` and C alternately on an otherwise idle machine.
@@ -92,9 +94,10 @@ fairly, run `final` and C alternately on an otherwise idle machine.
 - Shared records, authentication and a Redis cache are not covered.
 - Cleanup is judged on live tables and application queues, not backups or database logs.
 - One machine; no network partitions; databases are never crashed.
-- Application issues found by the evaluation, present in mode C and at `7537357`:
-  - Deleting a user returns 500 on every attempt if one of their shop orders names a co-owner that
-    has no user row.
-  - Marketing `recompute_profile` loses concurrent updates (31 concurrent purchases for one user
-    left `purchase_count` at 2 to 13), with no deletion involved. This is the likely cause of the
-    profile-drift trials in B and C.
+- Application issues found by the evaluation, present in mode C and at `7537357`
+  (`harness.known_issues` reproduces both):
+  - Deleting a user returns 500 on every attempt if they are the primary owner of a shop order and
+    the co-owner with the lowest id among the others has no user row.
+  - Marketing `recompute_profile` loses concurrent updates: after concurrent purchases for one user,
+    `purchase_count` can be far below the number accepted, with no deletion involved. This is the
+    likely cause of the profile-drift trials in B and C.

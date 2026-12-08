@@ -121,6 +121,8 @@ def rq1() -> str:
              "committed and committed after it; those show up only as rows left.\n\n"
              "Rows left counts every database row that still names or contains the user, including message "
              "payloads kept in outbox tables after sending; those are queued copies, not application records. "
+             "Exception: tombstones, dedupe ids and coordinator records are meant to be retained (they keep the "
+             "user id) and count only if they contain personal text. "
              f"Outbox rows among rows left after completion: {', '.join(queued) or 'none'}.\n\n"
              "A, B and C run the evaluation's reference implementation (overlay/cascade.patch) on the pinned "
              "application, not the team's released code.\n\n")
