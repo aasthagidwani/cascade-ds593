@@ -9,6 +9,35 @@ from pydantic import BaseModel, Field
 app = FastAPI()
 
 DATABASE_URL = os.environ["DATABASE_URL"]
+# Cascade evaluation overlay. Guards need READ COMMITTED (psycopg/PostgreSQL default).
+GUARDS = os.environ.get("CASCADE_GUARDS") == "1"
+
+
+def lock_owners(cursor, owner_ids):
+    """Writer guard: share-lock every owner's user_state row (created if missing) in
+    ascending order until commit. True only if all owners are active."""
+    ids = sorted({owner for owner in owner_ids if owner is not None})
+    for owner_id in ids:
+        cursor.execute(
+            "INSERT INTO user_state (user_id, status) VALUES (%s, 'active') ON CONFLICT (user_id) DO NOTHING",
+            (owner_id,),
+        )
+    if not ids:
+        return True
+    cursor.execute(
+        "SELECT status FROM user_state WHERE user_id = ANY(%s) ORDER BY user_id FOR SHARE",
+        (ids,),
+    )
+    return all(row[0] == "active" for row in cursor.fetchall())
+
+
+def lock_for_delete(cursor, user_id):
+    """Deleter guard: exclusive lock on the user's row; waits for in-flight writers."""
+    cursor.execute(
+        "INSERT INTO user_state (user_id, status) VALUES (%s, 'active') ON CONFLICT (user_id) DO NOTHING",
+        (user_id,),
+    )
+    cursor.execute("SELECT 1 FROM user_state WHERE user_id = %s FOR UPDATE", (user_id,))
 
 
 @app.get("/health")
@@ -90,6 +119,8 @@ def create_purchase(purchase: NewPurchase):
     try:
         with psycopg.connect(DATABASE_URL) as connection:
             with connection.cursor() as cursor:
+                if GUARDS and not lock_owners(cursor, owner_ids):
+                    raise HTTPException(status_code=410, detail="An owner is deleted")
                 cursor.execute(
                     """
                     INSERT INTO purchases (purchase_id, user_id, order_id, product, source)
@@ -174,6 +205,7 @@ def ingest_message(msg: IngestMessage, request: Request):
     try:
         with psycopg.connect(DATABASE_URL) as connection:
             with connection.cursor() as cursor:
+                allowed = not GUARDS or lock_owners(cursor, owner_ids)
                 cursor.execute(
                     """
                     INSERT INTO processed_messages (msg_id)
@@ -184,6 +216,8 @@ def ingest_message(msg: IngestMessage, request: Request):
                 )
                 if cursor.rowcount == 0:
                     return {"status": "duplicate", "msg_id": msg_id}
+                if not allowed:
+                    return {"status": "rejected", "msg_id": msg_id, "msg_type": msg.msg_type}
 
                 if msg.msg_type == "purchase_created":
                     cursor.execute(
@@ -430,11 +464,22 @@ def get_user_state(user_id: int):
 def delete_user(user_id: int):
     with psycopg.connect(DATABASE_URL) as connection:
         with connection.cursor() as cursor:
+            if GUARDS:
+                lock_for_delete(cursor, user_id)
             cursor.execute(
                 "SELECT purchase_id FROM purchase_owners WHERE user_id = %s ORDER BY purchase_id",
                 (user_id,),
             )
             owned_purchases = [row[0] for row in cursor.fetchall()]
+            cursor.execute(
+                """
+                SELECT DISTINCT user_id FROM purchase_owners
+                WHERE purchase_id = ANY(%s) AND user_id != %s
+                ORDER BY user_id
+                """,
+                (owned_purchases, user_id),
+            )
+            co_owners = [row[0] for row in cursor.fetchall()]
 
             for purchase_id in owned_purchases:
                 cursor.execute(
@@ -558,12 +603,21 @@ def delete_user(user_id: int):
                 (user_id,),
             )
 
-            cursor.execute(
-                "SELECT DISTINCT user_id FROM purchase_owners ORDER BY user_id"
-            )
-            remaining_owners = [row[0] for row in cursor.fetchall()]
+            if GUARDS and co_owners:
+                # Never wait here (we hold this user's FOR UPDATE: waiting could deadlock with a
+                # co-owner's deletion). A co-owner locked by its own deletion is skipped, so we
+                # cannot recreate its profile after that deletion removed it.
+                cursor.execute(
+                    """
+                    SELECT user_id FROM user_state
+                    WHERE user_id = ANY(%s) AND status = 'active'
+                    ORDER BY user_id FOR SHARE SKIP LOCKED
+                    """,
+                    (co_owners,),
+                )
+                co_owners = [row[0] for row in cursor.fetchall()]
 
-            for owner_id in remaining_owners:
+            for owner_id in co_owners:
                 recompute_profile(cursor, owner_id)
 
     return {
