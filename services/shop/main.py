@@ -10,6 +10,64 @@ from pydantic import BaseModel, Field
 app = FastAPI()
 
 DATABASE_URL = os.environ["DATABASE_URL"]
+# Cascade evaluation overlay. Guards need READ COMMITTED (psycopg/PostgreSQL default).
+GUARDS = os.environ.get("CASCADE_GUARDS") == "1"
+
+
+def lock_owners(cursor, owner_ids):
+    """Writer guard: share-lock every owner's user_state row (created if missing) in
+    ascending order until commit. True only if all owners are active."""
+    ids = sorted({owner for owner in owner_ids if owner is not None})
+    for owner_id in ids:
+        cursor.execute(
+            "INSERT INTO user_state (user_id, status) VALUES (%s, 'active') ON CONFLICT (user_id) DO NOTHING",
+            (owner_id,),
+        )
+    if not ids:
+        return True
+    cursor.execute(
+        "SELECT status FROM user_state WHERE user_id = ANY(%s) ORDER BY user_id FOR SHARE",
+        (ids,),
+    )
+    return all(row[0] == "active" for row in cursor.fetchall())
+
+
+def lock_for_delete(cursor, user_id):
+    """Deleter guard: exclusive lock on the user's row; waits for in-flight writers."""
+    cursor.execute(
+        "INSERT INTO user_state (user_id, status) VALUES (%s, 'active') ON CONFLICT (user_id) DO NOTHING",
+        (user_id,),
+    )
+    cursor.execute("SELECT 1 FROM user_state WHERE user_id = %s FOR UPDATE", (user_id,))
+
+
+def scrub_outbox(cursor, user_id):
+    """Remove the user from outbox rows in any status: delete single-owner rows, strip the
+    user from owner_ids and payload of shared ones."""
+    cursor.execute(
+        """
+        SELECT msg_id, owner_ids, payload FROM outbox
+        WHERE %s = ANY(owner_ids) OR payload->>'user_id' = %s
+           OR payload->'co_owner_ids' @> %s::jsonb
+        ORDER BY msg_id FOR UPDATE
+        """,
+        (user_id, str(user_id), json.dumps([user_id])),
+    )
+    for msg_id, owners, payload in cursor.fetchall():
+        remaining = [owner for owner in owners if owner != user_id]
+        if not remaining:
+            cursor.execute("DELETE FROM outbox WHERE msg_id = %s", (msg_id,))
+            continue
+        if payload.get("user_id") == user_id:
+            payload["user_id"] = min(remaining)
+        payload["co_owner_ids"] = [
+            owner for owner in payload.get("co_owner_ids", [])
+            if owner != user_id and owner != payload.get("user_id")
+        ]
+        cursor.execute(
+            "UPDATE outbox SET owner_ids = %s, payload = %s WHERE msg_id = %s",
+            (remaining, json.dumps(payload), msg_id),
+        )
 
 
 @app.get("/health")
@@ -75,6 +133,8 @@ def get_user_state(user_id: int):
 def delete_user(user_id: int):
     with psycopg.connect(DATABASE_URL) as connection:
         with connection.cursor() as cursor:
+            if GUARDS:
+                lock_for_delete(cursor, user_id)
             cursor.execute(
                 "SELECT order_id FROM order_owners WHERE user_id = %s ORDER BY order_id",
                 (user_id,),
@@ -131,23 +191,7 @@ def delete_user(user_id: int):
             )
             users_deleted = cursor.rowcount
 
-            cursor.execute(
-                "SELECT msg_id, owner_ids FROM outbox WHERE status = 'pending'"
-            )
-            for msg_id, owners in cursor.fetchall():
-                if user_id not in owners:
-                    continue
-                remaining_owners = [owner for owner in owners if owner != user_id]
-                if remaining_owners:
-                    cursor.execute(
-                        "UPDATE outbox SET owner_ids = %s, status = 'pending' WHERE msg_id = %s",
-                        (remaining_owners, msg_id),
-                    )
-                else:
-                    cursor.execute(
-                        "UPDATE outbox SET owner_ids = %s, status = 'purged', next_attempt_at = NULL, last_error = 'deleted user removed from owners' WHERE msg_id = %s",
-                        ([], msg_id),
-                    )
+            scrub_outbox(cursor, user_id)
 
             cursor.execute(
                 """
@@ -176,6 +220,8 @@ def create_user(user: NewUser):
     try:
         with psycopg.connect(DATABASE_URL) as connection:
             with connection.cursor() as cursor:
+                if GUARDS and not lock_owners(cursor, [user.user_id]):
+                    raise HTTPException(status_code=410, detail="User is deleted")
                 cursor.execute(
                     "INSERT INTO users (user_id, name) VALUES (%s, %s)",
                     (user.user_id, user.name),
@@ -233,6 +279,8 @@ def create_order(order: NewOrder):
     try:
         with psycopg.connect(DATABASE_URL) as connection:
             with connection.cursor() as cursor:
+                if GUARDS and not lock_owners(cursor, owner_ids):
+                    raise HTTPException(status_code=410, detail="An owner is deleted")
                 cursor.execute(
                     """
                     INSERT INTO orders (order_id, user_id, product, address)

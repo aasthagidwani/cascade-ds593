@@ -12,6 +12,69 @@ from main import DATABASE_URL, SERVICES
 logging.basicConfig(level=logging.INFO)
 
 MAX_ATTEMPTS = 5
+RECOVERY_CHECK_INTERVAL = 5
+
+
+def recover_partial_deletions():
+    # Find services with unfinished deletions.
+    with psycopg.connect(
+        DATABASE_URL,
+        row_factory=dict_row,
+        connect_timeout=3,
+    ) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT DISTINCT service_name
+                FROM deletion_targets
+                WHERE status = 'partial'
+                  AND next_attempt_at <= NOW()
+                """
+            )
+            services = cursor.fetchall()
+
+    for service in services:
+        name = service["service_name"]
+        address = SERVICES.get(name)
+
+        if address is None:
+            continue
+
+        # Check whether the service is available again.
+        try:
+            response = httpx.get(
+                f"{address}/health",
+                timeout=3.0,
+            )
+            response.raise_for_status()
+        except httpx.HTTPError:
+            continue
+
+        # Resume unfinished deletions for healthy services.
+        with psycopg.connect(
+            DATABASE_URL,
+            connect_timeout=3,
+        ) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    UPDATE deletion_targets
+                    SET status = 'pending',
+                        next_attempt_at = NOW()
+                    WHERE service_name = %s
+                      AND status = 'partial'
+                      AND next_attempt_at <= NOW()
+                    """,
+                    (name,),
+                )
+                requeued = cursor.rowcount
+
+        if requeued:
+            logging.info(
+                "Service %s recovered: requeued %s deletions",
+                name,
+                requeued,
+            )
 
 
 def process_one():
@@ -102,10 +165,21 @@ def process_one():
 
 
 if __name__ == "__main__":
+    next_recovery_check = 0.0
+
     while True:
         try:
+            if time.monotonic() >= next_recovery_check:
+                recover_partial_deletions()
+                next_recovery_check = (
+                    time.monotonic() + RECOVERY_CHECK_INTERVAL
+                )
+
             if not process_one():
                 time.sleep(1)
+
         except psycopg.Error:
-            logging.exception("Database error; trying again shortly")
+            logging.exception(
+                "Database error; trying again shortly"
+            )
             time.sleep(3)
