@@ -209,9 +209,13 @@ def targets(operations: list[str]) -> list[dict]:
 
 
 def wait_terminal(operations: list[str], timeout: float = 120.0) -> list[dict]:
-    """Wait until no target is pending ('partial' is never retried by anyone) or time runs out."""
+    """Wait until no target will change again, or time runs out.
+
+    Nothing retries 'partial', except the worker of the application measured as mode "final".
+    """
+    waiting = {"pending", "partial"} if stack.MODE == "final" else {"pending"}
     try:
-        stack.wait_for(lambda: all(t["status"] != "pending" for t in targets(operations)), timeout, 0.5)
+        stack.wait_for(lambda: all(t["status"] not in waiting for t in targets(operations)), timeout, 0.5)
     except TimeoutError:
         pass
     return targets(operations)

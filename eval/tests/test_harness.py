@@ -42,6 +42,21 @@ def test_collateral_reports_missing_and_changed():
     assert verifier.collateral(inventory, {1, 2}, rows) == ["changed shop.users 1", "missing shop.users 2"]
 
 
+@pytest.mark.parametrize("mode,polls", [("C", 2), ("final", 3)])
+def test_partial_is_awaited_only_in_final(monkeypatch, mode, polls):
+    """One poll sees 'partial', then 'completed'; the last call collects the result."""
+    seen = []
+
+    def targets(operations):
+        seen.append(None)
+        return [{"status": "partial" if len(seen) == 1 else "completed"}]
+
+    monkeypatch.setattr(stack, "MODE", mode)
+    monkeypatch.setattr(w, "targets", targets)
+    w.wait_terminal(["operation"])
+    assert len(seen) == polls
+
+
 # --- live -----------------------------------------------------------------------------------
 
 @pytest.fixture

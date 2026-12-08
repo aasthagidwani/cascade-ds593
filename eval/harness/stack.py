@@ -109,3 +109,6 @@ def wait_drained(timeout: float = 90.0):
 def save(name: str, data):
     RESULTS.mkdir(exist_ok=True)
     (RESULTS / f"{name}.json").write_text(json.dumps(data, indent=1, default=str) + "\n")
+    if MODE == "final":  # record which application commit these results measured
+        ref = RESULTS.parent / ".build" / "FINAL_REF"
+        (RESULTS / "FINAL_REF").write_text(ref.read_text())

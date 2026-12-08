@@ -79,7 +79,8 @@ services:
     depends_on: { delivery-db: { condition: service_healthy } }
   coordinator-worker:
     build: ./.build/${APP:-cascade}/services/coordinator
-    command: ["python", "/rt/supervisor.py", "--", "python", "/rt/run_worker.py"]
+    # Mode "final" runs the application's own worker loop, including anything it does besides retries.
+    command: ["python", "/rt/supervisor.py", "--", "python", "${WORKER:-/rt/run_worker.py}"]
     volumes: ["./runtime:/rt:ro"]
     environment:
       <<: *env
