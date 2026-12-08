@@ -12,8 +12,23 @@ DATABASE_URL = os.environ["DATABASE_URL"]
 DESTINATION_URLS = {
     "marketing": "http://marketing:8000",
 }
+SERVICE_HEALTH_URL = os.environ.get("SERVICE_HEALTH_URL", "http://delivery:8000/health")
+
+
+def service_ready():
+    """True only if this relay's own service answers /health with 200."""
+    try:
+        return httpx.get(SERVICE_HEALTH_URL, timeout=2.0).status_code == 200
+    except Exception:
+        return False
 
 while True:
+    # Hold all sends until the local service has finished its startup catch-up.
+    if not service_ready():
+        logging.info("service not ready, waiting")
+        time.sleep(1)
+        continue
+
     try:
         with psycopg.connect(DATABASE_URL, row_factory=dict_row) as connection:
             with connection.cursor() as cursor:

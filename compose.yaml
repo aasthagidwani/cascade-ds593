@@ -9,6 +9,7 @@ services:
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@shop-db:5432/shop
       CASCADE_GUARDS: "1"
+      COORDINATOR_URL: "http://coordinator:8000"
 
   shop-relay:
     build: ./services/shop
@@ -19,6 +20,7 @@ services:
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@shop-db:5432/shop
       PYTHONUNBUFFERED: "1"
+      SERVICE_HEALTH_URL: "http://shop:8000/health"
     restart: unless-stopped
 
   shop-db:
@@ -47,6 +49,7 @@ services:
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@delivery-db:5432/delivery
       CASCADE_GUARDS: "1"
+      COORDINATOR_URL: "http://coordinator:8000"
 
   delivery-relay:
     build: ./services/delivery
@@ -57,6 +60,7 @@ services:
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@delivery-db:5432/delivery
       PYTHONUNBUFFERED: "1"
+      SERVICE_HEALTH_URL: "http://delivery:8000/health"
     restart: unless-stopped
 
   delivery-db:
@@ -85,6 +89,7 @@ services:
     environment:
       DATABASE_URL: postgresql://cascade:local_dev_only@marketing-db:5432/marketing
       CASCADE_GUARDS: "1"
+      COORDINATOR_URL: "http://coordinator:8000"
 
   marketing-db:
     image: postgres:16
