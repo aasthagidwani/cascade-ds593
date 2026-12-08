@@ -39,4 +39,7 @@ bash "$ROOT_DIR/scripts/test_delete.sh"
 echo "=== running test_catchup.sh ==="
 bash "$ROOT_DIR/scripts/test_catchup.sh"
 
+echo "=== running test_profile_race.py ==="
+python3 "$ROOT_DIR/scripts/test_profile_race.py"
+
 echo "PASS: all regression checks passed"
