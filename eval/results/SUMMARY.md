@@ -4,6 +4,10 @@
 
 "Inserts after committed tombstone" does not include writes that started before the tombstone committed and committed after it; those show up only as rows left.
 
+Rows left counts every database row that still names or contains the user, including message payloads kept in outbox tables after sending; those are queued copies, not application records. Exception: tombstones, dedupe ids and coordinator records are meant to be retained (they keep the user id) and count only if they contain personal text. Outbox rows among rows left after completion: 607 of 1378 for main (as is), 27 of 729 for A one-shot, 35 of 798 for B retries.
+
+A, B and C run the evaluation's reference implementation (overlay/cascade.patch) on the pinned application, not the team's released code.
+
 | mode | trials | trials with leftovers | deletions completed | rows left after completion | rows left (incomplete) | inserts after committed tombstone | readable after completion | collateral | profile drift |
 |---|---|---|---|---|---|---|---|---|---|
 | main (as is) | 65 | 65 | 120/120 | 1378 | 0 | 568 | 289 | 0 | 0 |
@@ -68,7 +72,7 @@
 
 ## RQ2 failures
 
-Times in seconds, completed deletions only; incomplete ones are counted separately. A is the team's single-worker queue with one request per service and no retry, so requests the worker has not reached yet when a fault ends still succeed. Because the task is stored, a request interrupted by a coordinator restart is sent again (not counted in requests), also in A. A request that timed out can still be executed later, so an 'incomplete' deletion may have left no rows. Main's 5th and last attempt comes about 30 s after the first, so its 30 s outage result is borderline. The four stacks ran concurrently on one machine. No writes happen during these faults, so RQ2 says nothing about write guards. RQ1 and RQ2 were run before reset() began killing in-flight requests between trials; they recorded no harness errors.
+Times in seconds, completed deletions only; incomplete ones are counted separately. A is the team's single-worker queue with one request per service and no retry, so requests the worker has not reached yet when a fault ends still succeed. Because the task is stored, a request interrupted by a coordinator restart is sent again (not counted in requests), also in A. A request that timed out can still be executed later, so an 'incomplete' deletion may have left no rows. Main's 5th and last attempt comes about 30 s after the first, so its 30 s outage result is borderline. The main, A, B and C stacks ran concurrently on one machine, so p95 values are indicative only. No writes happen during these faults, so RQ2 says nothing about write guards. RQ1 and RQ2 were run before reset() began killing in-flight requests between trials; they recorded no harness errors.
 
 | fault | mode | trials | completed | incomplete | p50 total | p95 total | p50 after recovery | p95 after recovery | service requests/deletion | rows left after completion | rows left (incomplete) | collateral |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -107,7 +111,7 @@ Times in seconds, completed deletions only; incomplete ones are counted separate
 
 ## RQ3 cost
 
-Median over repetitions [min-max]. B = guards off, C = guards on. Relays are stopped during measurement; each load point is 4 s after 1 s warm-up. The guards check writes only; the reference implementation adds no read-path check, so the read rows are a control that shows the noise level. That noise is small at fixed rates but large at closed8, where read differences can be as big as the write differences, so closed8 overhead is the weaker evidence.
+Median over repetitions [min-max]. B = guards off, C = guards on. Relays are stopped during measurement; each load point is 4 s after 1 s warm-up. The guards check writes only; the reference implementation adds no read-path check, so the read rows are a control that shows the noise level. That noise is small at fixed rates but large at closed8, where read differences can be as big as the write differences, so closed8 overhead is the weaker evidence. Treat p95 and closed8 figures as indicative only. The forward_delivery and forward_marketing operations time the receiving service's /ingest request only, not the relay or the end-to-end propagation.
 
 ### Guard overhead (C minus B per repetition, median over sizes)
 
@@ -256,9 +260,9 @@ Median over repetitions [min-max]. B = guards off, C = guards on. Relays are sto
 
 ### Deletion cost (freshly seeded data)
 
-End-to-end time is a burst of 20 deletions through one coordinator worker that polls every 1 s when idle; it varies with that timing and is not a measure of guard cost. Main is not a proposal mode. Its coordinator gives up after 5 s while the service keeps working, so its slow requests overlap. At 10000 users with 5 records, main has fewer repetitions than at the other sizes because a direct marketing delete in the others took longer than the harness's 30 s timeout, so its figure there understates the cost.
+End-to-end time is a burst of 20 deletions through one coordinator worker that polls every 1 s when idle; it varies with that timing and is not a measure of guard cost. Main is not a proposal mode. Its coordinator gives up after 5 s while the service keeps working, so its slow requests overlap. At 10000 users with 5 records, main has fewer repetitions than at the other sizes because a direct marketing delete in the others took longer than the harness's 30 s timeout, so its figure there understates the cost. B and C delete faster than main because the reference patch changes the delete path itself (marketing recomputes only the profiles of the deleted user's co-owners instead of every remaining owner's), not because of retries or guards. The metadata column is measured on the seeded data BEFORE any deletion, so it contains no tombstones; see the next table for what deletion leaves behind.
 
-| users | records | mode | reps | direct delete ms (shop/delivery/marketing) | end-to-end median s | completed | service requests/deletion | metadata bytes/user |
+| users | records | mode | reps | direct delete ms (shop/delivery/marketing) | end-to-end median s | completed | service requests/deletion | metadata bytes/user before deletion |
 |---|---|---|---|---|---|---|---|---|
 | 1000 | 1 | main (as is) | 3 | 16.2 / 15.2 / 614.1 | 7.32 [4.82-7.86] | 60/60 | 3.00 [3.00-3.00] | 1343 |
 | 1000 | 1 | B retries | 5 | 15.6 / 15.6 / 18.2 | 1.24 [0.93-1.55] | 100/100 | 3.00 [3.00-3.00] | 1343 |
@@ -272,3 +276,15 @@ End-to-end time is a burst of 20 deletions through one coordinator worker that p
 | 10000 | 5 | main (as is) | 1 | 52.6 / 48.9 / 23044.1 | - | 0/20 | 4.95 [4.95-4.95] | 3284 |
 | 10000 | 5 | B retries | 5 | 83.4 / 68.9 / 86.2 | 3.20 [2.99-3.73] | 100/100 | 3.00 [3.00-3.00] | 3291 |
 | 10000 | 5 | C + guards | 5 | 79.6 / 72.5 / 94.2 | 3.41 [3.27-5.54] | 100/100 | 3.00 [3.00-3.00] | 3284 |
+
+### Storage left after deleting every user
+
+Bytes per deleted user, including indexes, one run per size. 'Compacted' is after VACUUM FULL; 'before vacuum' is what PostgreSQL held right after the last deletion and depends on autovacuum timing. 'Empty tables' is the fixed size of tables with no rows left. Tombstones and dedupe ids are never expired by this implementation. Backups and write-ahead logs are not measured.
+
+Not measured: 10000 users x 5 records (that run was stopped before it finished).
+
+| users | records | mode | rows with user data (verifier) | rows in other tables | tombstones | dedupe ids | coordinator records | empty tables | total compacted | total before deletion (all data) | total before vacuum |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1000 | 1 | C + guards | 0 | 0 | 344 (3 rows) | 295 (3 rows) | 532 (4 rows) | 180 | 1352 | 3039 | 4276 |
+| 1000 | 5 | C + guards | 0 | 0 | 344 (3 rows) | 1303 (15 rows) | 532 (4 rows) | 180 | 2359 | 11502 | 13001 |
+| 10000 | 1 | C + guards | 0 | 0 | 258 (3 rows) | 256 (3 rows) | 490 (4 rows) | 18 | 1022 | 2562 | 3256 |

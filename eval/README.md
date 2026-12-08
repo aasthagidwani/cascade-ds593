@@ -87,7 +87,12 @@ and when the runs were made refer to the main, A, B and C runs only. `FINAL_REF`
 `prepare`, so after preparing another commit run `up` again and repeat both experiments.
 
 Rerun request cost (`rq3`) only if the request or delete path of a service changed; to compare
-fairly, run `final` and C alternately on an otherwise idle machine.
+fairly, run `final` and C alternately on an otherwise idle machine. Branch `pasta` at `64685d7`
+does change it (a readiness check on every request, startup catch-up of missed deletions, relays
+that wait for readiness), so if that lands, rerun `rq3` as well as `rq1` and `rq2`.
+
+The storage table has no run for 10000 users with 5 records. `harness.storage` measures all four
+sizes from the start and overwrites `results/rq3tomb_C.json`; allow about two hours.
 
 ## Limitations
 

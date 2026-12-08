@@ -1,0 +1,796 @@
+{
+ "rows": [
+  {
+   "mode": "C",
+   "users": 1000,
+   "records": 1,
+   "residue_rows": 0,
+   "before": {
+    "shop.order_owners": {
+     "rows": 1000,
+     "bytes": 81920
+    },
+    "shop.orders": {
+     "rows": 1000,
+     "bytes": 139264
+    },
+    "shop.outbox": {
+     "rows": 2000,
+     "bytes": 679936
+    },
+    "shop.user_state": {
+     "rows": 1000,
+     "bytes": 106496
+    },
+    "shop.users": {
+     "rows": 1000,
+     "bytes": 106496
+    },
+    "delivery.lineage": {
+     "rows": 1000,
+     "bytes": 98304
+    },
+    "delivery.outbox": {
+     "rows": 1000,
+     "bytes": 335872
+    },
+    "delivery.processed_messages": {
+     "rows": 1000,
+     "bytes": 106496
+    },
+    "delivery.shipment_owners": {
+     "rows": 1000,
+     "bytes": 81920
+    },
+    "delivery.shipments": {
+     "rows": 1000,
+     "bytes": 122880
+    },
+    "delivery.user_state": {
+     "rows": 1000,
+     "bytes": 106496
+    },
+    "marketing.delivery_event_owners": {
+     "rows": 1000,
+     "bytes": 81920
+    },
+    "marketing.delivery_events": {
+     "rows": 1000,
+     "bytes": 147456
+    },
+    "marketing.lineage": {
+     "rows": 2000,
+     "bytes": 196608
+    },
+    "marketing.processed_messages": {
+     "rows": 2000,
+     "bytes": 188416
+    },
+    "marketing.profiles": {
+     "rows": 1000,
+     "bytes": 122880
+    },
+    "marketing.purchase_owners": {
+     "rows": 1000,
+     "bytes": 81920
+    },
+    "marketing.purchases": {
+     "rows": 1000,
+     "bytes": 122880
+    },
+    "marketing.user_state": {
+     "rows": 1000,
+     "bytes": 106496
+    },
+    "coordinator.deletion_targets": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "coordinator.deletion_tasks": {
+     "rows": 0,
+     "bytes": 8192
+    }
+   },
+   "as_left": {
+    "shop.order_owners": {
+     "rows": 0,
+     "bytes": 114688
+    },
+    "shop.orders": {
+     "rows": 0,
+     "bytes": 172032
+    },
+    "shop.outbox": {
+     "rows": 0,
+     "bytes": 712704
+    },
+    "shop.user_state": {
+     "rows": 1000,
+     "bytes": 139264
+    },
+    "shop.users": {
+     "rows": 0,
+     "bytes": 139264
+    },
+    "delivery.lineage": {
+     "rows": 0,
+     "bytes": 131072
+    },
+    "delivery.outbox": {
+     "rows": 0,
+     "bytes": 368640
+    },
+    "delivery.processed_messages": {
+     "rows": 1000,
+     "bytes": 106496
+    },
+    "delivery.shipment_owners": {
+     "rows": 0,
+     "bytes": 114688
+    },
+    "delivery.shipments": {
+     "rows": 0,
+     "bytes": 155648
+    },
+    "delivery.user_state": {
+     "rows": 1000,
+     "bytes": 139264
+    },
+    "marketing.delivery_event_owners": {
+     "rows": 0,
+     "bytes": 114688
+    },
+    "marketing.delivery_events": {
+     "rows": 0,
+     "bytes": 180224
+    },
+    "marketing.lineage": {
+     "rows": 0,
+     "bytes": 229376
+    },
+    "marketing.processed_messages": {
+     "rows": 2000,
+     "bytes": 221184
+    },
+    "marketing.profiles": {
+     "rows": 0,
+     "bytes": 155648
+    },
+    "marketing.purchase_owners": {
+     "rows": 0,
+     "bytes": 114688
+    },
+    "marketing.purchases": {
+     "rows": 0,
+     "bytes": 155648
+    },
+    "marketing.user_state": {
+     "rows": 1000,
+     "bytes": 139264
+    },
+    "coordinator.deletion_targets": {
+     "rows": 3000,
+     "bytes": 524288
+    },
+    "coordinator.deletion_tasks": {
+     "rows": 1000,
+     "bytes": 147456
+    }
+   },
+   "compacted": {
+    "shop.order_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "shop.orders": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "shop.outbox": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "shop.user_state": {
+     "rows": 1000,
+     "bytes": 114688
+    },
+    "shop.users": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "delivery.lineage": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "delivery.outbox": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "delivery.processed_messages": {
+     "rows": 1000,
+     "bytes": 106496
+    },
+    "delivery.shipment_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "delivery.shipments": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "delivery.user_state": {
+     "rows": 1000,
+     "bytes": 114688
+    },
+    "marketing.delivery_event_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "marketing.delivery_events": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "marketing.lineage": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "marketing.processed_messages": {
+     "rows": 2000,
+     "bytes": 188416
+    },
+    "marketing.profiles": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "marketing.purchase_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "marketing.purchases": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "marketing.user_state": {
+     "rows": 1000,
+     "bytes": 114688
+    },
+    "coordinator.deletion_targets": {
+     "rows": 3000,
+     "bytes": 417792
+    },
+    "coordinator.deletion_tasks": {
+     "rows": 1000,
+     "bytes": 114688
+    }
+   }
+  },
+  {
+   "mode": "C",
+   "users": 1000,
+   "records": 5,
+   "residue_rows": 0,
+   "before": {
+    "shop.order_owners": {
+     "rows": 5000,
+     "bytes": 319488
+    },
+    "shop.orders": {
+     "rows": 5000,
+     "bytes": 565248
+    },
+    "shop.outbox": {
+     "rows": 10000,
+     "bytes": 3276800
+    },
+    "shop.user_state": {
+     "rows": 1000,
+     "bytes": 106496
+    },
+    "shop.users": {
+     "rows": 1000,
+     "bytes": 106496
+    },
+    "delivery.lineage": {
+     "rows": 5000,
+     "bytes": 434176
+    },
+    "delivery.outbox": {
+     "rows": 5000,
+     "bytes": 1556480
+    },
+    "delivery.processed_messages": {
+     "rows": 5000,
+     "bytes": 442368
+    },
+    "delivery.shipment_owners": {
+     "rows": 5000,
+     "bytes": 319488
+    },
+    "delivery.shipments": {
+     "rows": 5000,
+     "bytes": 483328
+    },
+    "delivery.user_state": {
+     "rows": 1000,
+     "bytes": 106496
+    },
+    "marketing.delivery_event_owners": {
+     "rows": 5000,
+     "bytes": 319488
+    },
+    "marketing.delivery_events": {
+     "rows": 5000,
+     "bytes": 606208
+    },
+    "marketing.lineage": {
+     "rows": 10000,
+     "bytes": 942080
+    },
+    "marketing.processed_messages": {
+     "rows": 10000,
+     "bytes": 860160
+    },
+    "marketing.profiles": {
+     "rows": 1000,
+     "bytes": 122880
+    },
+    "marketing.purchase_owners": {
+     "rows": 5000,
+     "bytes": 319488
+    },
+    "marketing.purchases": {
+     "rows": 5000,
+     "bytes": 483328
+    },
+    "marketing.user_state": {
+     "rows": 1000,
+     "bytes": 106496
+    },
+    "coordinator.deletion_targets": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "coordinator.deletion_tasks": {
+     "rows": 0,
+     "bytes": 8192
+    }
+   },
+   "as_left": {
+    "shop.order_owners": {
+     "rows": 0,
+     "bytes": 376832
+    },
+    "shop.orders": {
+     "rows": 0,
+     "bytes": 622592
+    },
+    "shop.outbox": {
+     "rows": 0,
+     "bytes": 3309568
+    },
+    "shop.user_state": {
+     "rows": 1000,
+     "bytes": 139264
+    },
+    "shop.users": {
+     "rows": 0,
+     "bytes": 163840
+    },
+    "delivery.lineage": {
+     "rows": 0,
+     "bytes": 466944
+    },
+    "delivery.outbox": {
+     "rows": 0,
+     "bytes": 1589248
+    },
+    "delivery.processed_messages": {
+     "rows": 5000,
+     "bytes": 475136
+    },
+    "delivery.shipment_owners": {
+     "rows": 0,
+     "bytes": 376832
+    },
+    "delivery.shipments": {
+     "rows": 0,
+     "bytes": 540672
+    },
+    "delivery.user_state": {
+     "rows": 1000,
+     "bytes": 139264
+    },
+    "marketing.delivery_event_owners": {
+     "rows": 0,
+     "bytes": 376832
+    },
+    "marketing.delivery_events": {
+     "rows": 0,
+     "bytes": 663552
+    },
+    "marketing.lineage": {
+     "rows": 0,
+     "bytes": 974848
+    },
+    "marketing.processed_messages": {
+     "rows": 10000,
+     "bytes": 892928
+    },
+    "marketing.profiles": {
+     "rows": 0,
+     "bytes": 180224
+    },
+    "marketing.purchase_owners": {
+     "rows": 0,
+     "bytes": 376832
+    },
+    "marketing.purchases": {
+     "rows": 0,
+     "bytes": 540672
+    },
+    "marketing.user_state": {
+     "rows": 1000,
+     "bytes": 139264
+    },
+    "coordinator.deletion_targets": {
+     "rows": 3000,
+     "bytes": 507904
+    },
+    "coordinator.deletion_tasks": {
+     "rows": 1000,
+     "bytes": 147456
+    }
+   },
+   "compacted": {
+    "shop.order_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "shop.orders": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "shop.outbox": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "shop.user_state": {
+     "rows": 1000,
+     "bytes": 114688
+    },
+    "shop.users": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "delivery.lineage": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "delivery.outbox": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "delivery.processed_messages": {
+     "rows": 5000,
+     "bytes": 442368
+    },
+    "delivery.shipment_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "delivery.shipments": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "delivery.user_state": {
+     "rows": 1000,
+     "bytes": 114688
+    },
+    "marketing.delivery_event_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "marketing.delivery_events": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "marketing.lineage": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "marketing.processed_messages": {
+     "rows": 10000,
+     "bytes": 860160
+    },
+    "marketing.profiles": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "marketing.purchase_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "marketing.purchases": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "marketing.user_state": {
+     "rows": 1000,
+     "bytes": 114688
+    },
+    "coordinator.deletion_targets": {
+     "rows": 3000,
+     "bytes": 417792
+    },
+    "coordinator.deletion_tasks": {
+     "rows": 1000,
+     "bytes": 114688
+    }
+   }
+  },
+  {
+   "mode": "C",
+   "users": 10000,
+   "records": 1,
+   "residue_rows": 0,
+   "before": {
+    "shop.order_owners": {
+     "rows": 10000,
+     "bytes": 614400
+    },
+    "shop.orders": {
+     "rows": 10000,
+     "bytes": 1105920
+    },
+    "shop.outbox": {
+     "rows": 20000,
+     "bytes": 6529024
+    },
+    "shop.user_state": {
+     "rows": 10000,
+     "bytes": 778240
+    },
+    "shop.users": {
+     "rows": 10000,
+     "bytes": 778240
+    },
+    "delivery.lineage": {
+     "rows": 10000,
+     "bytes": 860160
+    },
+    "delivery.outbox": {
+     "rows": 10000,
+     "bytes": 3088384
+    },
+    "delivery.processed_messages": {
+     "rows": 10000,
+     "bytes": 860160
+    },
+    "delivery.shipment_owners": {
+     "rows": 10000,
+     "bytes": 614400
+    },
+    "delivery.shipments": {
+     "rows": 10000,
+     "bytes": 942080
+    },
+    "delivery.user_state": {
+     "rows": 10000,
+     "bytes": 778240
+    },
+    "marketing.delivery_event_owners": {
+     "rows": 10000,
+     "bytes": 614400
+    },
+    "marketing.delivery_events": {
+     "rows": 10000,
+     "bytes": 1187840
+    },
+    "marketing.lineage": {
+     "rows": 20000,
+     "bytes": 1867776
+    },
+    "marketing.processed_messages": {
+     "rows": 20000,
+     "bytes": 1695744
+    },
+    "marketing.profiles": {
+     "rows": 10000,
+     "bytes": 942080
+    },
+    "marketing.purchase_owners": {
+     "rows": 10000,
+     "bytes": 614400
+    },
+    "marketing.purchases": {
+     "rows": 10000,
+     "bytes": 942080
+    },
+    "marketing.user_state": {
+     "rows": 10000,
+     "bytes": 778240
+    },
+    "coordinator.deletion_targets": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "coordinator.deletion_tasks": {
+     "rows": 0,
+     "bytes": 8192
+    }
+   },
+   "as_left": {
+    "shop.order_owners": {
+     "rows": 0,
+     "bytes": 671744
+    },
+    "shop.orders": {
+     "rows": 0,
+     "bytes": 1163264
+    },
+    "shop.outbox": {
+     "rows": 0,
+     "bytes": 6561792
+    },
+    "shop.user_state": {
+     "rows": 10000,
+     "bytes": 942080
+    },
+    "shop.users": {
+     "rows": 0,
+     "bytes": 835584
+    },
+    "delivery.lineage": {
+     "rows": 0,
+     "bytes": 892928
+    },
+    "delivery.outbox": {
+     "rows": 0,
+     "bytes": 3121152
+    },
+    "delivery.processed_messages": {
+     "rows": 10000,
+     "bytes": 892928
+    },
+    "delivery.shipment_owners": {
+     "rows": 0,
+     "bytes": 671744
+    },
+    "delivery.shipments": {
+     "rows": 0,
+     "bytes": 999424
+    },
+    "delivery.user_state": {
+     "rows": 10000,
+     "bytes": 942080
+    },
+    "marketing.delivery_event_owners": {
+     "rows": 0,
+     "bytes": 671744
+    },
+    "marketing.delivery_events": {
+     "rows": 0,
+     "bytes": 1245184
+    },
+    "marketing.lineage": {
+     "rows": 0,
+     "bytes": 1900544
+    },
+    "marketing.processed_messages": {
+     "rows": 20000,
+     "bytes": 1728512
+    },
+    "marketing.profiles": {
+     "rows": 0,
+     "bytes": 999424
+    },
+    "marketing.purchase_owners": {
+     "rows": 0,
+     "bytes": 671744
+    },
+    "marketing.purchases": {
+     "rows": 0,
+     "bytes": 999424
+    },
+    "marketing.user_state": {
+     "rows": 10000,
+     "bytes": 942080
+    },
+    "coordinator.deletion_targets": {
+     "rows": 30000,
+     "bytes": 4628480
+    },
+    "coordinator.deletion_tasks": {
+     "rows": 10000,
+     "bytes": 1073152
+    }
+   },
+   "compacted": {
+    "shop.order_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "shop.orders": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "shop.outbox": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "shop.user_state": {
+     "rows": 10000,
+     "bytes": 860160
+    },
+    "shop.users": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "delivery.lineage": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "delivery.outbox": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "delivery.processed_messages": {
+     "rows": 10000,
+     "bytes": 860160
+    },
+    "delivery.shipment_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "delivery.shipments": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "delivery.user_state": {
+     "rows": 10000,
+     "bytes": 860160
+    },
+    "marketing.delivery_event_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "marketing.delivery_events": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "marketing.lineage": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "marketing.processed_messages": {
+     "rows": 20000,
+     "bytes": 1695744
+    },
+    "marketing.profiles": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "marketing.purchase_owners": {
+     "rows": 0,
+     "bytes": 8192
+    },
+    "marketing.purchases": {
+     "rows": 0,
+     "bytes": 16384
+    },
+    "marketing.user_state": {
+     "rows": 10000,
+     "bytes": 860160
+    },
+    "coordinator.deletion_targets": {
+     "rows": 30000,
+     "bytes": 3956736
+    },
+    "coordinator.deletion_tasks": {
+     "rows": 10000,
+     "bytes": 942080
+    }
+   }
+  }
+ ]
+}

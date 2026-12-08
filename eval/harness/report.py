@@ -12,6 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 
+from .rq3 import CONFIGS
 from .stack import RESULTS
 
 MODES = ["main", "A", "B", "C", "final"]
@@ -328,6 +329,10 @@ def storage() -> str:
             "deletion and depends on autovacuum timing. 'Empty tables' is the fixed size of tables with no rows "
             "left. Tombstones and dedupe ids are never expired by this implementation. Backups and write-ahead "
             "logs are not measured.\n\n")
+    measured = {(r["users"], r["records"]) for r in results}
+    missing = [f"{users} users x {records} records" for users, records in CONFIGS if (users, records) not in measured]
+    if missing:
+        text += f"Not measured: {', '.join(missing)} (that run was stopped before it finished).\n\n"
     return text + table(
         ["users", "records", "mode", "rows with user data (verifier)", "rows in other tables",
          "tombstones", "dedupe ids", "coordinator records", "empty tables", "total compacted",
