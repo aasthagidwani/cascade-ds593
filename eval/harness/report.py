@@ -14,9 +14,9 @@ from matplotlib.colors import LinearSegmentedColormap
 
 from .stack import RESULTS
 
-MODES = ["main", "A", "B", "C"]
-LABEL = {"main": "main (as is)", "A": "A one-shot", "B": "B retries", "C": "C + guards"}
-COLOR = {"A": "#257de0", "B": "#f47230", "C": "#00b894", "main": "#f2a600"}
+MODES = ["main", "A", "B", "C", "final"]
+LABEL = {"main": "main (as is)", "A": "A one-shot", "B": "B retries", "C": "C + guards", "final": "final (team)"}
+COLOR = {"A": "#257de0", "B": "#f47230", "C": "#00b894", "main": "#f2a600", "final": "#7a52cc"}
 INK, MUTED = "#1f1f1e", "#6f6e69"
 BLUES = LinearSegmentedColormap.from_list("blues", ["#f4f8fe", "#9dc8f7", "#338ced", "#0e3d7e"])
 
@@ -104,9 +104,13 @@ def rq1() -> str:
         texts.append(text_row)
     heatmap("rq1_leftovers", "Trials with data left after reported completion", scenarios, modes, values, texts)
 
-    totals = []
+    totals, queued = [], []
     for m in modes:
         trials = [t for (s, mode), ts in cells.items() if mode == m for t in ts]
+        left = sum(t["residue_rows"] for t in trials)
+        in_outbox = sum(n for t in trials for table, n in t["residue_by_table"].items() if table.endswith(".outbox"))
+        if left:
+            queued.append(f"{in_outbox} of {left} for {LABEL[m]}")
         totals.append([LABEL[m], len(trials), sum(t["residue_rows"] > 0 for t in trials),
                        f"{sum(t['completed'] for t in trials)}/{sum(t['requested'] for t in trials)}"] + [
             sum(t[k] for t in trials) for k in COUNTS])
@@ -114,7 +118,12 @@ def rq1() -> str:
                "readable after completion", "collateral", "profile drift"]
     text = "## RQ1 correctness and resurrection\n\n"
     text += ("\"Inserts after committed tombstone\" does not include writes that started before the tombstone "
-             "committed and committed after it; those show up only as rows left.\n\n")
+             "committed and committed after it; those show up only as rows left.\n\n"
+             "Rows left counts every database row that still names or contains the user, including message "
+             "payloads kept in outbox tables after sending; those are queued copies, not application records. "
+             f"Outbox rows among rows left after completion: {', '.join(queued) or 'none'}.\n\n"
+             "A, B and C run the evaluation's reference implementation (overlay/cascade.patch) on the pinned "
+             "application, not the team's released code.\n\n")
     text += table(["mode", "trials", "trials with leftovers", "deletions completed", *columns], totals)
     text += "\n" + table(["scenario", "mode", "trials", "with leftovers", "incomplete", *columns], detail)
     if errors:
@@ -167,7 +176,7 @@ def rq2() -> str:
             "a coordinator restart is sent again (not counted in requests), also in A. A request that timed out can "
             "still be executed later, so an 'incomplete' deletion may have left no rows. Main's 5th and last attempt "
             "comes about 30 s after the first, so its 30 s outage result is borderline. "
-            "The four stacks ran concurrently on one machine. "
+            "The main, A, B and C stacks ran concurrently on one machine, so p95 values are indicative only. "
             "No writes happen during these faults, so RQ2 says nothing about write guards. RQ1 and RQ2 were run "
             "before reset() began killing in-flight requests between trials; they recorded no harness errors.\n\n")
     text += table(["fault", "mode", "trials", "completed", "incomplete", "p50 total", "p95 total",
@@ -262,7 +271,9 @@ def rq3() -> str:
             "during measurement; each load point is 4 s after 1 s warm-up. The guards check writes only; the "
             "reference implementation adds no read-path check, so the read rows are a control that shows the "
             "noise level. That noise is small at fixed rates but large at closed8, where read differences can be "
-            "as big as the write differences, so closed8 overhead is the weaker evidence.\n\n")
+            "as big as the write differences, so closed8 overhead is the weaker evidence. Treat p95 and closed8 "
+            "figures as indicative only. The forward_delivery and forward_marketing operations time the "
+            "receiving service's /ingest request only, not the relay or the end-to-end propagation.\n\n")
     if overhead:
         text += ("### Guard overhead (C minus B per repetition, median over sizes)\n\n" + table(
             ["operation", "load", "repetitions", "p50 ms", "p95 ms", "throughput", "repetitions with C slower"],
@@ -275,11 +286,50 @@ def rq3() -> str:
              "measure of guard cost. Main is not a proposal mode. Its coordinator gives up after 5 s while the "
              "service keeps working, so its slow requests overlap. At 10000 users with 5 records, main has fewer "
              "repetitions than at the other sizes because a direct marketing delete in the others took longer than "
-             "the harness's 30 s timeout, so its figure there understates the cost.\n")
+             "the harness's 30 s timeout, so its figure there understates the cost. B and C delete faster than "
+             "main because the reference patch changes the delete path itself (marketing recomputes only the "
+             "profiles of the deleted user's co-owners instead of every remaining owner's), not because of "
+             "retries or guards. The metadata "
+             "column is measured on the seeded data BEFORE any deletion, so it contains no tombstones; see the "
+             "next table for what deletion leaves behind.\n")
     text += "\n" + table(["users", "records", "mode", "reps", "direct delete ms (shop/delivery/marketing)",
                           "end-to-end median s", "completed", "service requests/deletion",
-                          "metadata bytes/user"], deletion)
-    return text
+                          "metadata bytes/user before deletion"], deletion)
+    return text + storage()
+
+
+KEPT = {"tombstones": {"user_state"}, "dedupe ids": {"processed_messages"},
+        "coordinator records": {"deletion_tasks", "deletion_targets"}}
+
+
+def storage() -> str:
+    """What remains after every user was deleted (harness.storage)."""
+    results = load("rq3tomb_*.json")
+    if not results:
+        return ""
+
+    def total(sizes, names=None, key="bytes"):
+        return sum(v[key] for k, v in sizes.items() if names is None or k.split(".")[1] in names)
+
+    rows = []
+    for r in sorted(results, key=lambda r: (r["users"], r["records"], MODES.index(r["mode"]))):
+        users, after = r["users"], r["compacted"]
+        kept = [f"{total(after, names) / users:.0f} ({total(after, names, 'rows') / users:g} rows)"
+                for names in KEPT.values()]
+        rest = total(after) - sum(total(after, names) for names in KEPT.values())
+        other_rows = total(after, key="rows") - sum(total(after, names, "rows") for names in KEPT.values())
+        rows.append([users, r["records"], LABEL[r["mode"]], r["residue_rows"], other_rows, *kept,
+                     f"{rest / users:.0f}", f"{total(after) / users:.0f}",
+                     f"{total(r['before']) / users:.0f}", f"{total(r['as_left']) / users:.0f}"])
+    text = ("\n### Storage left after deleting every user\n\nBytes per deleted user, including indexes, one run per "
+            "size. 'Compacted' is after VACUUM FULL; 'before vacuum' is what PostgreSQL held right after the last "
+            "deletion and depends on autovacuum timing. 'Empty tables' is the fixed size of tables with no rows "
+            "left. Tombstones and dedupe ids are never expired by this implementation. Backups and write-ahead "
+            "logs are not measured.\n\n")
+    return text + table(
+        ["users", "records", "mode", "rows with user data (verifier)", "rows in other tables",
+         "tombstones", "dedupe ids", "coordinator records", "empty tables", "total compacted",
+         "total before deletion (all data)", "total before vacuum"], rows)
 
 
 def main():
