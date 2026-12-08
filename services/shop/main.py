@@ -1,17 +1,49 @@
+import asyncio
 import json
+import logging
 import os
+import time
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
+import httpx
 import psycopg
 from psycopg.rows import dict_row
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-app = FastAPI()
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logger = logging.getLogger("shop.catchup")
 
 DATABASE_URL = os.environ["DATABASE_URL"]
 # Cascade evaluation overlay. Guards need READ COMMITTED (psycopg/PostgreSQL default).
 GUARDS = os.environ.get("CASCADE_GUARDS") == "1"
+
+# Startup catch-up: until READY, every endpoint (including /health) answers 503.
+COORDINATOR_URL = os.environ.get("COORDINATOR_URL", "http://coordinator:8000").rstrip("/")
+SERVICE_NAME = "shop"
+CATCH_UP_MAX_DELAY = 30
+READY = False
+CATCH_UP_TASK = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global CATCH_UP_TASK
+    # Start catch-up in the background and return at once; never awaited here.
+    CATCH_UP_TASK = asyncio.create_task(asyncio.to_thread(catch_up_worker))
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.middleware("http")
+async def readiness_gate(request, call_next):
+    if not READY:
+        return JSONResponse(status_code=503, content={"status": "catching_up"})
+    return await call_next(request)
 
 
 def lock_owners(cursor, owner_ids):
@@ -419,3 +451,72 @@ def get_orders():
                 order["owners"] = [row["user_id"] for row in cursor.fetchall()]
 
     return {"orders": orders}
+
+
+def fetch_pending(client):
+    """GET this service's pending/partial deletions from the coordinator, retrying
+    with capped backoff until it answers."""
+    url = f"{COORDINATOR_URL}/services/{SERVICE_NAME}/pending"
+    delay = 1
+    while True:
+        try:
+            response = client.get(url)
+            response.raise_for_status()
+            return response.json()
+        except Exception as exc:
+            logger.warning(
+                "catch-up: coordinator unreachable url=%s error=%r; retrying in %ss",
+                url, exc, delay,
+            )
+            time.sleep(delay)
+            delay = min(delay * 2, CATCH_UP_MAX_DELAY)
+
+
+def catch_up_delete(user_id, operation_id):
+    """Run the local delete (same function as DELETE /users/{id}) until it succeeds."""
+    delay = 1
+    while True:
+        try:
+            delete_user(user_id)
+            return
+        except Exception as exc:
+            logger.warning(
+                "catch-up: delete failed user_id=%s operation_id=%s error=%r; retrying in %ss",
+                user_id, operation_id, exc, delay,
+            )
+            time.sleep(delay)
+            delay = min(delay * 2, CATCH_UP_MAX_DELAY)
+
+
+def catch_up_worker():
+    """Apply deletions this service missed while it was down, then mark it ready.
+    Does not wait for the coordinator to mark anything completed: the coordinator
+    retries this service itself once /health returns 200."""
+    global READY
+    processed_ids = set()
+    processed_users = set()
+
+    def process(items):
+        for item in items:
+            operation_id = str(item["operation_id"])
+            if operation_id in processed_ids:
+                continue
+            user_id = int(item["user_id"])
+            catch_up_delete(user_id, operation_id)
+            processed_ids.add(operation_id)
+            processed_users.add(user_id)
+
+    logger.info("catch-up: starting, coordinator=%s", COORDINATOR_URL)
+    while True:
+        try:
+            with httpx.Client(timeout=5.0) as client:
+                process(fetch_pending(client))
+                # One more pass picks up deletions created during the first pass.
+                process(fetch_pending(client))
+            break
+        except Exception:
+            logger.exception("catch-up: unexpected error; restarting pass in 5s")
+            time.sleep(5)
+
+    READY = True
+    logger.info("catch-up complete: %s users", len(processed_users))
