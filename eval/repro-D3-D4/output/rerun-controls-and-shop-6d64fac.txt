@@ -1,0 +1,16 @@
+# Control cases (correct behaviour must PASS) and the shop variant of D4, application 6d64fac.
+# One-off script, not part of this package. The two shop FAIL lines are the 500 described in README.md.
+PASS D3 CONTROL distinct shipment id no merge: user 2's order -> 201; user 2 is now an owner of user 1's nothing
+PASS D3 CONTROL distinct shipment id deletion: deletion completed=True; rows still holding user 1's data: 0 {}
+PASS D3 CONTROL distinct shipment id user 2 keeps own copy: user 2's copy missing: none
+PASS D3 CONTROL distinct purchase id no merge: user 2's order -> 201; user 2 is now an owner of user 1's nothing
+PASS D3 CONTROL distinct purchase id deletion: deletion completed=True; rows still holding user 1's data: 0 {}
+PASS D3 CONTROL distinct purchase id user 2 keeps own copy: user 2's copy missing: none
+PASS CONTROL D4 delivery.shipments one after the other: both owners deleted, rows left in delivery.shipments: []
+PASS CONTROL D4 marketing.purchases one after the other: both owners deleted, rows left in marketing.purchases: []
+PASS CONTROL D4 marketing.delivery_events one after the other: both owners deleted, rows left in marketing.delivery_events: []
+FAIL D4 shop.orders (held at commit): both owners deleted, rows left in shop.orders: [{'order_id': 1, 'user_id': 2, 'product': 'p', 'address': 'a'}]; answers={1: 200, 2: 500}
+  shop retry: [200, 200] orders left: []
+FAIL D4 shop.orders (held at commit): both owners deleted, rows left in shop.orders: [{'order_id': 1, 'user_id': 1, 'product': 'p', 'address': 'a'}]; answers={2: 200, 1: 500}
+  shop retry: [200, 200] orders left: []
+failed: ['D4 shop.orders (held at commit)', 'D4 shop.orders (held at commit)']

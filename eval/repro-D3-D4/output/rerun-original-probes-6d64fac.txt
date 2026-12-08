@@ -1,0 +1,17 @@
+# python run.py <clean checkout of 6d64fac> original
+race delivery: create=201
+race delivery: both deletes reached commit point concurrently
+race delivery: answers={2: 200, 1: 200} shipments=[{'shipment_id': 1, 'user_id': 2, 'order_id': 1, 'address': 'SYNTH 1 Example St'}] shipment_owners=[]
+race marketing: create=201
+race marketing: both deletes reached commit point concurrently
+race marketing: answers={1: 200, 2: 200} purchases=[{'purchase_id': 1, 'user_id': 2, 'order_id': 1, 'product': 'SYNTH item', 'source': 'api'}] purchase_owners=[]
+poison: t+15s shop /health=503 unrelated POST /users=503
+poison: t+45s shop /health=503 unrelated POST /users=503
+poison: t+90s shop /health=503 unrelated POST /users=503
+poison: coordinator partial [('delivery', 'completed', 1), ('marketing', 'completed', 1), ('shop', 'partial', 5)]
+shipment 7 for user 1: 201
+shop order 7 for user 2: 201
+before delete: owners [{'user_id': 1}, {'user_id': 2}]
+coordinator: {'shop': 'completed', 'delivery': 'completed', 'marketing': 'completed'}
+collision: delivery.shipments after deleting user 1: [{'shipment_id': 7, 'user_id': 2, 'order_id': 7, 'address': 'CNRY1Z 1 Example St'}]
+# exit code 0

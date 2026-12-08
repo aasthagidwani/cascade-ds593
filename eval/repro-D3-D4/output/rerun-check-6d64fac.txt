@@ -1,0 +1,24 @@
+# python run.py <clean checkout of 6d64fac>   (exit code follows at the end)
+FAIL D3 direct shipment no merge: user 2's order -> 201; user 2 is now an owner of user 1's ['shipment']
+FAIL D3 direct shipment deletion: deletion completed=True; rows still holding user 1's data: 1 {'delivery.shipments': 1}; shipment 7 user_id=2 'CNRY1Z 1 Example St'
+FAIL D3 direct shipment user 2 keeps own copy: user 2's copy missing: ['shipment']
+FAIL D3 direct purchase no merge: user 2's order -> 201; user 2 is now an owner of user 1's ['purchase']
+FAIL D3 direct purchase deletion: deletion completed=True; rows still holding user 1's data: 2 {'marketing.profiles': 1, 'marketing.purchases': 1}; purchase 7 user_id=2 'CNRY1Z item'
+FAIL D3 direct purchase user 2 keeps own copy: user 2's copy missing: ['purchase']
+FAIL D3 reused order id no merge: user 2's order -> 201; user 2 is now an owner of user 1's ['shipment', 'purchase']
+FAIL D3 reused order id deletion: deletion completed=True; rows still holding user 1's data: 4 {'delivery.shipments': 1, 'marketing.delivery_events': 1, 'marketing.profiles': 1, 'marketing.purchases': 1}; shipment 7 user_id=2 'CNRY1Z 1 Example St'; purchase 7 user_id=2 'CNRY1Z item'
+FAIL D3 reused order id user 2 keeps own copy: user 2's copy missing: ['shipment', 'purchase']
+race delivery: create=201
+race delivery: both deletes reached commit point concurrently
+race delivery: answers={2: 200, 1: 200} shipments=[{'shipment_id': 1, 'user_id': 2, 'order_id': 1, 'address': 'SYNTH 1 Example St'}] shipment_owners=[]
+FAIL D4 delivery.shipments (original probe): both owners deleted, rows left in delivery.shipments: [{'shipment_id': 1, 'user_id': 2, 'order_id': 1, 'address': 'SYNTH 1 Example St'}]
+race marketing: create=201
+race marketing: both deletes reached commit point concurrently
+race marketing: answers={2: 200, 1: 200} purchases=[{'purchase_id': 1, 'user_id': 2, 'order_id': 1, 'product': 'SYNTH item', 'source': 'api'}] purchase_owners=[]
+FAIL D4 marketing.purchases (original probe): both owners deleted, rows left in marketing.purchases: [{'purchase_id': 1, 'user_id': 2, 'order_id': 1, 'product': 'SYNTH item', 'source': 'api'}]
+FAIL D4 delivery.shipments (held at commit): both owners deleted, rows left in delivery.shipments: [{'shipment_id': 1, 'user_id': 2, 'order_id': 1, 'address': 'SYNTH 1 Example St'}]
+FAIL D4 marketing.purchases (held at commit): both owners deleted, rows left in marketing.purchases: [{'purchase_id': 1, 'user_id': 2, 'order_id': 1, 'product': 'SYNTH item', 'source': 'api'}]
+FAIL D4 marketing.delivery_events (held at commit): both owners deleted, rows left in marketing.delivery_events: [{'event_id': 1, 'shipment_id': 1, 'user_id': 2, 'order_id': 1, 'address': 'SYNTH 1 Example St', 'source': 'delivery', 'received_at': datetime.datetime(2026, 12, 8, 20, 45, 36, 234933, tzinfo=zoneinfo.ZoneInfo(key='Etc/UTC'))}]
+
+14 checks failed
+# exit code 1
