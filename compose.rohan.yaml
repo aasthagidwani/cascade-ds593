@@ -1,0 +1,35 @@
+name: cascade-rohan
+
+services:
+  test-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: cascade
+      POSTGRES_PASSWORD: local_dev_only
+      POSTGRES_DB: cascade
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      # TCP check: the entrypoint's init-time server listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "cascade", "-d", "postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  tests:
+    build: ./tests
+    depends_on:
+      test-db:
+        condition: service_healthy
+    volumes:
+      - ./:/repo
+    working_dir: /repo
+    environment:
+      PYTHONPATH: /repo/common
+      PYTHONDONTWRITEBYTECODE: "1"
+      PGHOST: test-db
+      PGPORT: "5432"
+      PGUSER: cascade
+      PGPASSWORD: local_dev_only
+    entrypoint: ["pytest", "-p", "no:cacheprovider"]
+    command: ["-q", "tests"]
