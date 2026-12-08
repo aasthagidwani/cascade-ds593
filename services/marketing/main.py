@@ -90,6 +90,28 @@ def health():
     return {"service": "marketing", "status": "running"}
 
 
+# Namespace for per-user profile advisory locks: pg_advisory_xact_lock(PROFILE_LOCK_NS, user_id).
+# The two-int4 key space never overlaps single-bigint advisory keys.
+PROFILE_LOCK_NS = 0x50524F46  # "PROF"
+
+
+def recompute_profiles(cursor, user_ids):
+    """Recompute the derived profile of each user, one writer per user at a time.
+
+    Takes a transaction-scoped advisory lock per user in ascending user_id order, after
+    the caller's user_state guard locks, and holds it until commit. A concurrent writer
+    for the same user therefore counts only after this transaction has committed, so it
+    cannot overwrite the profile with a stale purchase_count or last_product."""
+    ids = sorted({user_id for user_id in user_ids if user_id is not None})
+    for user_id in ids:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(%s::integer, %s::integer)",
+            (PROFILE_LOCK_NS, user_id),
+        )
+    for user_id in ids:
+        recompute_profile(cursor, user_id)
+
+
 def recompute_profile(cursor, user_id: int):
     cursor.execute(
         """
@@ -186,8 +208,7 @@ def create_purchase(purchase: NewPurchase):
                         (owner_id,),
                     )
 
-                for owner_id in owner_ids:
-                    recompute_profile(cursor, owner_id)
+                recompute_profiles(cursor, owner_ids)
     except psycopg.errors.UniqueViolation:
         raise HTTPException(
             status_code=409,
@@ -286,8 +307,7 @@ def ingest_message(msg: IngestMessage, request: Request):
                             (owner_id,),
                         )
 
-                    for owner_id in owner_ids:
-                        recompute_profile(cursor, owner_id)
+                    recompute_profiles(cursor, owner_ids)
 
                     cursor.execute(
                         """
@@ -649,8 +669,7 @@ def delete_user(user_id: int):
                 )
                 co_owners = [row[0] for row in cursor.fetchall()]
 
-            for owner_id in co_owners:
-                recompute_profile(cursor, owner_id)
+            recompute_profiles(cursor, co_owners)
 
     return {
         "user_id": user_id,
