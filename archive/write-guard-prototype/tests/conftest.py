@@ -1,6 +1,6 @@
 """Test harness: a fresh PostgreSQL database per test, dropped afterwards.
 
-Connection settings come from the libpq PG* environment variables set in compose.rohan.yaml.
+Connection settings come from the libpq PG* environment variables set in compose.yaml (this directory).
 Every connection is a separate backend, so threads in a test really race inside PostgreSQL.
 """
 import time

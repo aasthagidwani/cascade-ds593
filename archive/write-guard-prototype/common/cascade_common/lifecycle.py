@@ -1,7 +1,7 @@
 """Per-user lifecycle status: 'active' or 'deleted' (a permanent tombstone).
 
 All functions take a cursor in the caller's transaction and never commit. They require
-READ COMMITTED (see docs/lifecycle-contract.md); any other isolation level raises RuntimeError.
+READ COMMITTED (see lifecycle-contract.md next to common/); any other isolation level raises RuntimeError.
 
 Why it is safe (PostgreSQL row locks, Read Committed):
 - A writer holds FOR SHARE on the user's row until it commits; mark_deleted needs FOR UPDATE,

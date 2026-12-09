@@ -1,7 +1,6 @@
 import logging
 import os
 import time
-from typing import Any
 
 import httpx
 import psycopg
@@ -23,6 +22,23 @@ def service_ready():
         return httpx.get(SERVICE_HEALTH_URL, timeout=2.0).status_code == 200
     except Exception:
         return False
+
+
+def retry_later(cursor, row, error, delay=None):
+    """Keep the message pending and try again in `delay` seconds (default min(30, 2^attempts))."""
+    if delay is None:
+        delay = min(30, 2 ** max(0, int(row["attempts"])))
+    cursor.execute(
+        """
+        UPDATE outbox
+        SET status = 'pending', attempts = attempts + 1,
+            next_attempt_at = now() + (%s || ' seconds')::interval,
+            last_error = %s
+        WHERE msg_id = %s
+        """,
+        (delay, error, row["msg_id"]),
+    )
+    return delay
 
 
 while True:
@@ -55,16 +71,7 @@ while True:
                 url = DESTINATION_URLS.get(row["dest_service"])
                 if url is None:
                     logging.error("relay unknown destination: msg_id=%s dest=%s", row["msg_id"], row["dest_service"])
-                    cursor.execute(
-                        """
-                        UPDATE outbox
-                        SET status = 'pending', attempts = attempts + 1,
-                            next_attempt_at = now() + interval '30 seconds',
-                            last_error = %s
-                        WHERE msg_id = %s
-                        """,
-                        (f"Unknown service: {row['dest_service']}", row["msg_id"]),
-                    )
+                    retry_later(cursor, row, f"Unknown service: {row['dest_service']}", delay=30)
                     continue
 
                 logging.info("relay attempt: msg_id=%s dest=%s attempts=%s", row["msg_id"], row["dest_service"], row["attempts"])
@@ -76,17 +83,7 @@ while True:
                         timeout=5.0,
                     )
                 except Exception as exc:
-                    delay = min(30, 2 ** max(0, int(row["attempts"])))
-                    cursor.execute(
-                        """
-                        UPDATE outbox
-                        SET status = 'pending', attempts = attempts + 1,
-                            next_attempt_at = now() + (%s || ' seconds')::interval,
-                            last_error = %s
-                        WHERE msg_id = %s
-                        """,
-                        (delay, str(exc), row["msg_id"]),
-                    )
+                    delay = retry_later(cursor, row, str(exc))
                     logging.info("relay result: msg_id=%s dest=%s status=retry delay=%s error=%s", row["msg_id"], row["dest_service"], delay, exc)
                     continue
 
@@ -102,17 +99,7 @@ while True:
                     )
                     logging.info("relay result: msg_id=%s dest=%s status=success http=%s", row["msg_id"], row["dest_service"], response.status_code)
                 else:
-                    delay = min(30, 2 ** max(0, int(row["attempts"])))
-                    cursor.execute(
-                        """
-                        UPDATE outbox
-                        SET status = 'pending', attempts = attempts + 1,
-                            next_attempt_at = now() + (%s || ' seconds')::interval,
-                            last_error = %s
-                        WHERE msg_id = %s
-                        """,
-                        (delay, f"HTTP {response.status_code}: {response.text[:200]}", row["msg_id"]),
-                    )
+                    delay = retry_later(cursor, row, f"HTTP {response.status_code}: {response.text[:200]}")
                     logging.info("relay result: msg_id=%s dest=%s status=retry http=%s delay=%s error=%s", row["msg_id"], row["dest_service"], response.status_code, delay, response.text[:200])
     except Exception as exc:
         logging.exception("relay error: %s", exc)

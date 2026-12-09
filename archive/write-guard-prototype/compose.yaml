@@ -1,4 +1,5 @@
-name: cascade-rohan
+# Tests for the archived write-guard prototype only; the application stack is the repository's compose.yaml.
+name: cascade-prototype
 
 services:
   test-db:

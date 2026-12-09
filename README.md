@@ -42,7 +42,7 @@ The evaluation in [eval/](eval/) has a workload generator, a verifier that reads
 2. What happens when services fail (outages, timeouts, duplicates, crashes)?
 3. What does it cost in throughput, latency and storage?
 
-The results compare the application at `056393f` with three versions of an evaluation reference patch: one-shot deletion (A), unlimited retries (B), and retries with write guards (C). They also cover the final application (`final`, commit `0b55d92`, unmodified): 120 of 120 deletions in the correctness scenarios and 450 of 450 under faults, with no rows left behind. At saturation it handles 7 to 16 percent fewer requests per second than C and answers 1 to 4 ms slower at the median; at 25 to 100 requests per second the difference is under 1 ms. [eval/README.md](eval/README.md) explains the modes and lists what the evaluation does not cover. Results are in [eval/results/SUMMARY.md](eval/results/SUMMARY.md).
+The results compare the application at `056393f` with three versions of an evaluation reference patch: one-shot deletion (A), unlimited retries (B), and retries with write guards (C). They also cover the final application (`final`, commit `0b55d92`, unmodified): 120 of 120 deletions in the correctness scenarios and 450 of 450 under faults, with no rows left behind. At saturation it handles 7 to 16 percent fewer requests per second than C and answers 1 to 4 ms slower at the median; at 25 to 100 requests per second the difference is under 1 ms. These numbers describe the measured commits. The code was cleaned up after `0b55d92` with no intended behavior change; the cleaned-up version passes the regression suite, the D3/D4 checks and one seed each of the correctness and fault experiments, but its performance was not measured again. [eval/README.md](eval/README.md) explains the modes and lists what the evaluation does not cover. Results are in [eval/results/SUMMARY.md](eval/results/SUMMARY.md).
 
 ## Stack
 
@@ -58,11 +58,10 @@ Python 3.12, FastAPI, psycopg, httpx, PostgreSQL 16, Docker Compose, pytest. Syn
 
 ```
 services/       shop, delivery, marketing, coordinator: code, schema and Dockerfile each
-scripts/        regression tests and run_all.sh
+scripts/        regression tests, run_all.sh and lib.sh (shared shell helpers)
 eval/           evaluation harness, experiments, results, and the D3/D4 repro package
-docs/           design notes and the lifecycle contract for the shared library
-common/         shared library prototype (lifecycle status, outbox, inbox, relay); services do not import it
-tests/          pytest tests for common/, run with compose.rohan.yaml
+docs/           design notes
+archive/        historical research code (write-guard prototype, original profile-race reproducer); not used by the application
 compose.yaml    the full stack
 ```
 
@@ -94,7 +93,7 @@ From the repo root:
 COMPOSE_PROJECT_NAME=cascade-guard-test-local ./scripts/run_all.sh
 ```
 
-The suite deletes its stack's volumes, so it refuses to run unless the project name starts with `cascade-guard-test-`. That keeps it away from your normal stack. It needs bash, curl and python3 on the host, and the scripts must have LF line endings: on Windows run it from WSL or from a clone made with `git clone -c core.autocrlf=false`. The output of a passing run at `0b55d92` (151 PASS lines) is in `eval/results/regression_suite_0b55d92.txt`.
+The suite deletes its stack's volumes, so it refuses to run unless the project name starts with `cascade-guard-test-`. That keeps it away from your normal stack. It needs bash, curl and python3 on the host. `.gitattributes` checks the shell scripts out with LF line endings, so on Windows it also runs from Git Bash. The output of a passing run at `0b55d92` (151 PASS lines) is in `eval/results/regression_suite_0b55d92.txt`.
 
 It starts the stack from a clean slate and runs these in order. Each check prints `PASS` or `FAIL`, and the suite stops at the first failure.
 
@@ -122,7 +121,7 @@ python3 eval/repro-D3-D4/run.py . shop   # D1, D2 and the shop variant of D4
 
 All 14 D3 and D4 checks pass at `0b55d92`. See [eval/repro-D3-D4/README.md](eval/repro-D3-D4/README.md).
 
-The tests for `common/` run with `docker compose -f compose.rohan.yaml run --rm tests`. For the experiments, see [eval/README.md](eval/README.md).
+The archived prototype has its own tests; see [archive/write-guard-prototype/README.md](archive/write-guard-prototype/README.md). For the experiments, see [eval/README.md](eval/README.md).
 
 ## Status
 
@@ -143,7 +142,7 @@ The tests for `common/` run with `docker compose -f compose.rohan.yaml run --rm 
 | D4 fix (two owners deleted at once) | Khushbu | built, tested |
 | Evaluation framework | Rohan | built |
 | Experiments | Rohan | run at `056393f` (main, A, B, C) and at `0b55d92` (final); results committed |
-| Write guard prototype (`common/`) | Rohan | built, tested |
+| Write guard prototype (`archive/write-guard-prototype/`, superseded) | Rohan | built, tested |
 | Finding the profile race, D1, D3 and D4 | Rohan | done |
 
 ## Known limitations
