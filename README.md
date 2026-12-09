@@ -1,4 +1,3 @@
-# cascade-ds593
 # Cascade
 
 Reliable data deletion across cooperating microservices.
@@ -8,13 +7,13 @@ Aastha Gidwani, Khushbu Lalchandani, Rohan Banerjee
 
 ## What this is
 
-When you delete your account on an app, the app usually deletes its own copy of your data. But it may have already sent your address to a delivery service and your purchase history to a marketing service. Those copies stick around unless something tells those services to delete them too, and that "something" has to survive services being offline, crashes and late messages.
+When you delete your account on an app, the app usually deletes its own copy of your data. But it may have already sent your address to a delivery service and your purchase history to a marketing service. Those copies stick around unless something tells those services to delete them too. That has to keep working when services are offline, crash, or receive late messages.
 
 Cascade is a small system that makes account deletion stick across three services:
 
-- **shop**: users, orders, addresses
-- **delivery**: shipments built from shop data
-- **marketing**: purchase history copies and derived user profiles
+- **shop**: users and orders, including product and address
+- **delivery**: shipments copied from shop orders
+- **marketing**: purchase copies, delivery events and a derived profile per user
 
 We are asking: **how reliably can we delete a user's data across cooperating services, and what does that reliability cost in performance?**
 
@@ -22,104 +21,129 @@ We are not building a new distributed protocol or claiming legal compliance. We 
 
 ## How it works
 
-- **Coordinator.** Saves each deletion request in Postgres and tracks every service's progress. It retries with exponential backoff up to a limit, then marks the deletion as partial and reports it.
-- **Online recovery.** When a service comes back, it tells the coordinator and gets its queued deletions. A background sweep catches anything missed. A recovering service applies pending deletions before it accepts traffic.
-- **Tombstones.** A small "this user is deleted" marker in each service, so late or duplicate messages get rejected instead of recreating data.
-- **Write guards.** Writes and deletes for the same user lock the same row, so they can't race.
-- **Transactional outbox.** Outgoing data is saved in the same transaction as the local write, so nothing is lost or sent twice.
-- **Ownership and lineage.** Every record has an owner (or owners) and a record of where each copy came from.
+Each service has its own PostgreSQL database. A fourth service, the coordinator, runs deletions. [docs/DESIGN.md](docs/DESIGN.md) has the details.
+
+- **Outbox and relays.** When shop stores an order, it writes one outgoing message for delivery and one for marketing in the same transaction. A relay process sends them to the receiver's `/ingest` endpoint and retries until it gets a 2xx answer. Delivery forwards each new shipment to marketing the same way.
+- **Dedupe and lineage.** Every message has an id. A receiver stores the ids it has handled and answers `duplicate` to a repeat. Every received copy gets a lineage row saying where it came from.
+- **Ingest collision check.** If a message's record id is already taken by a record with different content, the receiver stores nothing and answers 409. The relay keeps retrying until the old record is deleted, then the message lands as its own record.
+- **Ownership.** Every record has one or more owners in an owner table. Deleting a user removes them as owner. A record is deleted when its last owner is gone. Otherwise it passes to the remaining owner with the lowest id.
+- **Unknown co-owners.** Shop rejects an order with 404 if a co-owner is not a shop user.
+- **Tombstones.** Each service keeps a `user_state` row per user. Deletion marks it `deleted`, and the row is never removed.
+- **Write guards.** Every write share-locks the `user_state` rows of all the record's owners. A deletion takes an exclusive lock on the user's row. So a write and a deletion for the same user cannot interleave. A write for a deleted owner is refused: 410 from the APIs, `rejected` from `/ingest`.
+- **Coordinator.** It stores each deletion request and calls `DELETE /users/{id}` on each service. It retries with a growing delay. After 5 failed attempts it marks that service `partial`. Every 5 seconds it checks the health of services with partial deletions and requeues them once the service answers.
+- **Startup catch-up.** On start, shop, delivery and marketing ask the coordinator which deletions they missed and apply them. Until that is done they answer 503 `{"status":"catching_up"}` to every request. The relays send nothing while their own service is not ready.
+- **Profile lock.** Marketing recomputes a user's profile under a per-user lock, so concurrent purchases cannot overwrite it with stale counts.
 
 ## Evaluation
 
-An independent verifier reads every database directly (it never trusts the services) and checks for leftover data, data that comes back after deletion, and damage to other users' data.
+The evaluation in [eval/](eval/) has a workload generator, a verifier that reads every database directly, and fault injection. It asks:
 
-We compare four modes:
-
-| Mode | What it does |
-|---|---|
-| `naive` | One-shot delete calls, no retries |
-| `k9db_adhoc` | Each service deletes its own data correctly, but coordination between services is ad hoc |
-| `cascade_no_guards` | Durable coordinator and retries, no write guards |
-| `cascade` | Full system |
-
-Questions:
 1. Does deletion finish correctly, and can data come back?
 2. What happens when services fail (outages, timeouts, duplicates, crashes)?
 3. What does it cost in throughput, latency and storage?
 
+The committed results compare the application at `056393f` with three versions of an evaluation reference patch: one-shot deletion (A), unlimited retries (B), and retries with write guards (C). A `final` mode runs a later commit unmodified. [eval/README.md](eval/README.md) explains the modes. Results are in [eval/results/SUMMARY.md](eval/results/SUMMARY.md).
+
 ## Stack
 
-Python 3.12, FastAPI, PostgreSQL 16, Docker Compose, pytest, Alembic, Toxiproxy for fault injection. Synthetic data only.
+Python 3.12, FastAPI, psycopg, httpx, PostgreSQL 16, Docker Compose, pytest. Synthetic data only.
 
 ## Scope
 
-**In scope:** Postgres tables in each service, including outbox rows. Records owned by one or more users.
+**In scope:** PostgreSQL tables in each service, including outbox rows. Records owned by one or more users.
 
-**Out of scope:** backups, database logs, forensic erasure, untrusted services. A service's acknowledgment is a status report, not proof of erasure.
+**Out of scope:** backups, database logs, forensic erasure, caches, services that don't cooperate. A service's acknowledgment is a status report, not proof of erasure.
 
-**Stretch goals:** Redis cache cleanup, automatic expiration using lineage.
-
-## Repo layout (planned)
+## Repo layout
 
 ```
-services/       shop, delivery, marketing, coordinator
-common/         shared ids, config, logging
-workload/       traffic generator and seeding
-verifier/       independent checker (reads DBs directly)
-faults/         fault injection
-experiments/    scenario runner, analysis, plots
-docs/           design, per-phase notes, results
-PROMPTS.md      phase-by-phase build plan
+services/       shop, delivery, marketing, coordinator: code, schema and Dockerfile each
+scripts/        regression tests and run_all.sh
+eval/           evaluation harness, experiments, results, and the D3/D4 repro package
+docs/           design notes and the lifecycle contract for the shared library
+common/         shared library prototype (lifecycle status, outbox, inbox, relay); services do not import it
+tests/          pytest tests for common/, run with compose.rohan.yaml
+compose.yaml    the full stack
 ```
 
-## Getting started
+## Running it
 
-Requires Docker Desktop and Python 3.12.
+Requires Docker. From the repo root:
 
-```
-git clone <repo-url>
-cd cascade
-make up       # start all services
-make smoke    # check everything is healthy
-make test     # run tests
-make down     # stop
+```bash
+docker compose up -d --build
+docker compose down -v      # stop and remove the data
 ```
 
-(Commands are available once Phase 0 is in.)
+Ports are bound to 127.0.0.1.
+
+| Service | Port | Main endpoints |
+|---|---|---|
+| shop | 8000 | `POST /users`, `GET /users`, `POST /orders`, `GET /orders`, `GET /orders/{id}` |
+| delivery | 8001 | `POST /shipments`, `GET /shipments`, `GET /shipments/{id}`, `POST /ingest` |
+| coordinator | 8002 | `DELETE /users/{id}`, `GET /deletions/{operation_id}`, `GET /services/{name}/pending`, `POST /services/{name}/recovered` |
+| marketing | 8003 | `POST /purchases`, `GET /purchases`, `GET /purchases/{id}`, `GET /users/{id}/profile`, `POST /ingest` |
+
+Every service also has `GET /health`. Shop, delivery and marketing have `GET /users/{id}/state` and `DELETE /users/{id}`. To delete a user everywhere, call the coordinator's `DELETE /users/{id}`.
 
 ## Running the tests
 
-From the project root, run the full clean-start regression suite:
+From the repo root:
 
 ```bash
-./scripts/run_all.sh
+COMPOSE_PROJECT_NAME=cascade-guard-test-local ./scripts/run_all.sh
 ```
 
-The runner starts the stack once from a clean slate, then executes the scenarios in order:
+The suite deletes its stack's volumes, so it refuses to run unless the project name starts with `cascade-guard-test-`. That keeps it away from your normal stack.
 
-- `smoke.sh`
-- `test_sharing.sh`
-- `test_offline.sh`
-- `test_purge.sh`
-- `test_delete.sh`
+It starts the stack from a clean slate and runs these in order. Each check prints `PASS` or `FAIL`, and the suite stops at the first failure.
 
-Each script prints `PASS` or `FAIL` for every check and exits nonzero on the first failure.
+| Script | What it checks |
+|---|---|
+| `smoke.sh` | A user and an order are created, and the order reaches marketing. |
+| `test_sharing.sh` | A two-owner order reaches delivery and marketing with both owners and lineage. A repeated message id is answered `duplicate` and stored once. |
+| `test_offline.sh` | With delivery stopped, shop's message stays pending and is retried. When delivery returns, the shipment arrives and the event reaches marketing. |
+| `test_purge.sh` | Deleting a user while their messages are still pending removes the messages, so nothing reaches delivery or marketing. |
+| `test_delete.sh` | A coordinated deletion keeps a shared record for the co-owner, deletes sole-owned records and their lineage, and leaves tombstones in all three services. |
+| `test_concurrency.py` | A write and a deletion for the same user in shop: whichever starts second waits, and no rows remain. |
+| `test_write_guards.py` | A deleted user cannot be recreated, place an order or be a co-owner. Replayed messages are rejected by delivery and marketing. Another user's data is kept. |
+| `test_recovery.py` | With delivery down, a deletion goes `partial` after five attempts and shows in the pending list. When delivery returns, it completes on its own. |
+| `test_backlog.py` | The same as `test_recovery.py` with ten deletions at once. |
+| `test_catchup.sh` | Delivery applies a deletion it missed before it serves requests. While it is catching up, `/health` answers 503 and its relay holds messages. |
+| `test_profile_race.py` | Concurrent purchases for the same user leave a profile that matches their purchases. |
+| `test_coowner_delete.sh` | An order with an unknown co-owner is rejected with 404. Older orders with nonexistent co-owners can still be deleted and pass to a real co-owner. A deleted co-owner is still rejected with 410. |
+
+The D3 and D4 checks from Rohan's audit run in their own stack:
+
+```bash
+python3 eval/repro-D3-D4/run.py .        # add d3 or d4 to run one of them
+```
+
+The D3 checks pass on this branch. The D4 checks fail until the D4 fix lands. See [eval/repro-D3-D4/README.md](eval/repro-D3-D4/README.md).
+
+The tests for `common/` run with `docker compose -f compose.rohan.yaml run --rm tests`. For the experiments, see [eval/README.md](eval/README.md).
 
 ## Status
 
-| Phase | What | Status |
+| Component | Owner | State |
 |---|---|---|
-| 0 | Scaffold, Docker Compose, smoke test | not started |
-| 1 | Schemas, ownership and lineage | not started |
-| 2 | Sharing via transactional outbox | not started |
-| 3 | Workload generator and verifier | not started |
-| 4 | Baselines (naive, k9db_adhoc) | not started |
-| 5 | Coordinator, retries, partial status | not started |
-| 6 | Write guards and tombstones | not started |
-| 7 | Fault injection | not started |
-| 8 | Experiments and plots | not started |
-| 9 | Stretch goals | optional |
-| 10 | Demo and report | not started |
+| Services: shop, delivery, marketing | Aastha | built, tested |
+| Schemas | Aastha | built, tested |
+| Ownership and multi-owner policy | Aastha | built, tested |
+| Outbox, relays, dedupe, lineage | Aastha | built, tested |
+| Startup catch-up and relay readiness | Aastha | built, tested |
+| Profile race fix | Aastha | built, tested |
+| D1 fix (unknown co-owners) | Aastha | built, tested |
+| D3 fix (ingest collision check) | Aastha | built, tested |
+| Coordinator | Khushbu | built, tested |
+| Retries and partial status | Khushbu | built, tested |
+| Automatic recovery | Khushbu | built, tested |
+| Write guard integration | Khushbu | built, tested |
+| D4 fix (two owners deleted at once) | Khushbu | in progress |
+| Evaluation framework | Rohan | built |
+| Experiments | Rohan | run at `056393f`; no `final` results committed yet |
+| Write guard prototype (`common/`) | Rohan | built, tested |
+| Finding the profile race, D1, D3 and D4 | Rohan | done |
 
 ## Related work
 

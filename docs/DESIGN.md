@@ -1,74 +1,141 @@
 # Cascade Design Notes
 
-This file records the design decisions behind Cascade. It describes what is built now and marks what is still planned.
+This file records the design decisions behind Cascade. It describes what is built and tested on this branch.
 
 ## Services and data
 
-| Service | Tables | Personal data |
-|---|---|---|
-| shop | users, orders, order_owners, user_state | name, what a user ordered |
-| delivery | shipments, shipment_owners, user_state | address, what was shipped |
-| marketing (planned) | purchase copies, per-user profile, owners, user_state | purchase history, derived profile |
-| coordinator | deletion_tasks, deletion_targets | user IDs only |
+Each service has its own PostgreSQL database. Schemas are in `services/<name>/schema.sql`.
 
-Each service has its own PostgreSQL database. User IDs are integers and are never reused.
+| Service | Table | What it holds |
+|---|---|---|
+| shop | `users` | user id and name |
+| | `orders` | order id, primary owner (`user_id`), product, address |
+| | `order_owners` | one row per owner of an order |
+| | `user_state` | tombstone per user |
+| | `outbox` | messages for delivery and marketing |
+| delivery | `shipments` | shipment id, primary owner, order id, address |
+| | `shipment_owners` | one row per owner of a shipment |
+| | `user_state` | tombstone per user |
+| | `processed_messages` | ids of messages already handled |
+| | `lineage` | where each received shipment came from |
+| | `outbox` | messages for marketing |
+| marketing | `purchases` | purchase id, primary owner, order id, product, source |
+| | `purchase_owners` | one row per owner of a purchase |
+| | `delivery_events` | copy of each shipment: shipment id, primary owner, order id, address |
+| | `delivery_event_owners` | one row per owner of a delivery event |
+| | `profiles` | derived per user: purchase count and last product |
+| | `user_state` | tombstone per user |
+| | `processed_messages` | ids of messages already handled |
+| | `lineage` | where each received purchase and delivery event came from |
+| coordinator | `deletion_tasks` | one row per deletion request: operation id, user id |
+| | `deletion_targets` | one row per service per request: status, attempts, next attempt, last error |
+
+User ids are integers. A deleted user id cannot be used again, because the tombstone blocks it. Record ids are chosen by the caller and can be reused once the old record is deleted.
+
+Marketing has no outbox and sends nothing.
+
+## Data sharing between services
+
+**Outbox.** When shop creates an order, the same transaction writes two outbox rows. One is a `shipment_created` message for delivery. The other is a `purchase_created` message for marketing. Both carry the order id as the record id, plus all owners. When delivery stores a new shipment, the same transaction writes a `shipment_created` message for marketing.
+
+**Relays.** `shop-relay` and `delivery-relay` each pick one pending row at a time (`FOR UPDATE SKIP LOCKED`), post it to the receiver's `/ingest` with the message id in `X-Msg-Id`, and mark it `sent` on a 2xx answer. Any other answer, or no answer, is retried after `min(30, 2^attempts)` seconds. The relays never give up on a message. A message waiting for a retry does not block the others. Sent rows stay in the outbox until a deletion removes the user from them.
+
+**Dedupe.** `/ingest` stores the message id in `processed_messages` in the same transaction as the data. A repeated id is answered `200 {"status":"duplicate"}` and changes nothing.
+
+**Lineage.** Each received record gets a `lineage` row: local table and id, source service, table and id, and message id.
+
+**Ingest collision check.** Each insert into `shipments`, `purchases` or `delivery_events` uses `ON CONFLICT DO NOTHING`. If the id is already taken, ingest compares the stored row with the message:
+
+- Shipments and delivery events: `user_id`, `order_id`, `address`.
+- Purchases: `user_id`, `order_id`, `product`, `source`.
+
+If they match, the message is treated as the same record sent again and ingest carries on as normal. If they differ, ingest logs an error and answers `409 {"status":"collision"}`. The whole transaction rolls back, including the `processed_messages` row, so nothing is stored. The relay keeps retrying. Once the old record is deleted, the message lands as its own record.
 
 ## Deletion inside one service
 
-Each service exposes `DELETE /users/{user_id}`. In a single database transaction it:
+Shop, delivery and marketing each have `DELETE /users/{user_id}`. Each runs in one transaction. It first takes the deletion lock (see write guards), then:
 
-1. removes the user's ownership rows (order_owners or shipment_owners)
-2. deletes records that no longer have any owner
-3. reassigns the primary `user_id` column on records that still have other owners
-4. deletes the user's own row (shop `users`)
-5. marks the user as deleted in `user_state`
+**Shop**
+1. For each order the user owns, the order passes to the other owner with the lowest id who is a shop user. If there is none, owner rows for ids with no shop user are dropped.
+2. Removes the user's `order_owners` rows and deletes orders left with no owner.
+3. Deletes the user's `users` row.
+4. Removes the user from outbox rows in any status. Rows owned only by the user are deleted. Shared rows lose the user from their owners and payload.
+5. Marks the user `deleted` in `user_state`.
 
-Calling it again for the same user does nothing new and still returns success. Calling it for a user the service has never seen still records them as deleted, so a late message can't create them later.
+**Delivery**
+1. For each shipment the user owns, the shipment passes to the other owner with the lowest id.
+2. Removes the user's `shipment_owners` rows and deletes shipments left with no owner, with their lineage rows.
+3. Removes the user from outbox rows, as in shop.
+4. Marks the user `deleted`.
+
+**Marketing**
+1. Does the same as delivery for `purchases` and for `delivery_events`, including their lineage rows.
+2. Deletes the user's profile.
+3. Marks the user `deleted`.
+4. Recomputes the profiles of the user's co-owners on shared purchases. A co-owner whose own deletion holds their lock is skipped, so this step never waits and cannot recreate that co-owner's profile.
+
+Calling it again for the same user changes nothing and still returns 200. Calling it for a user the service has never seen still writes a tombstone. Message ids in `processed_messages` are kept. They hold no personal data.
 
 ## Multi-owner policy
 
 Some records belong to more than one user, for example a household order.
 
-- When one owner is deleted, their ownership link is removed.
-- The record itself is deleted only when its last owner is deleted.
-- Records owned only by the deleted user are deleted right away.
+- When one owner is deleted, their owner row is removed.
+- A record is deleted only when its last owner is deleted.
+- If the deleted user was the primary `user_id` of a record that is kept, the record passes to the remaining owner with the lowest id.
 
-**Shared fields.** A kept shipment still holds its delivery address. We treat a shared record's fields as belonging to all of its owners, so the address stays for the remaining owner. Fields that belong to one specific person should not be stored on a shared record. This is a known limit of the policy.
+**Unknown co-owners.** Shop's `POST /orders` answers 404 if any co-owner has no shop `users` row, and stores nothing. The check runs after the write guard. A deleted co-owner is still answered 410. Delivery's `POST /shipments` and marketing's `POST /purchases` do not check co-owners.
 
-## Per-user state (tombstones)
+**Shared fields.** A kept record keeps all its fields. A shared shipment keeps its address for the remaining owner. We treat a shared record's fields as belonging to all of its owners.
 
-Each service keeps one `user_state` row per user:
+## Tombstones and write guards
 
-- `status`: `active` or `deleted`
-- `tombstoned_at`: when the user was deleted
+Each service keeps one `user_state` row per user, with `status` (`active` or `deleted`) and `tombstoned_at`. The row is created the first time a user appears and is never removed.
 
-The row is created the first time a user appears in that service and is never removed. Deletion sets it to `deleted` in the same transaction as the data deletion. It costs a small amount of storage per deleted user, which we will measure.
+The guards are on when `CASCADE_GUARDS=1`, which `compose.yaml` sets for all three services. They rely on PostgreSQL's default isolation level, READ COMMITTED.
 
-Right now nothing reads this table to block writes. The write guards (planned) will use it.
+- **Writers** (`POST /users`, `POST /orders`, `POST /shipments`, `POST /purchases`, `/ingest`) share-lock the `user_state` rows of every owner of the record, in ascending id order, until commit. If any owner is deleted, the APIs answer 410. `/ingest` answers `200 {"status":"rejected"}` and records the message id, so the relay stops sending it.
+- **Deletions** take an exclusive lock on the user's `user_state` row first. A deletion waits for writes that hold the share lock. A write that starts after the deletion waits, then sees the tombstone and is refused.
 
 ## Coordinator
 
-`DELETE /users/{user_id}` on the coordinator creates a deletion task with one target row per service and returns an operation ID. `GET /deletions/{operation_id}` shows each service's status and attempts.
+`DELETE /users/{user_id}` creates a deletion task with one target per service and returns an operation id. `GET /deletions/{operation_id}` shows each service's status, attempts and last error. The overall status is `completed` when every service is completed, `partial` when any is partial, and `pending` otherwise. Calling it twice for the same user creates two separate operations.
 
-A background worker picks up pending targets (`FOR UPDATE SKIP LOCKED`, so two workers never take the same row), calls the service's delete endpoint with a 5 second timeout, and marks the target completed on success. On failure it retries later with a growing delay (doubling, capped at 30 seconds).
+**Retries.** The worker (`coordinator-worker`) picks one pending target at a time (`FOR UPDATE SKIP LOCKED`). It calls the service's `DELETE /users/{id}` with a 5 second timeout. On success the target is `completed`. On failure it is retried after `min(2^attempts, 30)` seconds.
 
-Verified: with delivery stopped, the delivery target stays pending while attempts go up, then completes once delivery is back, and the shipment is gone.
+**Partial.** After 5 failed attempts the target becomes `partial` and the worker stops calling that service for it.
 
-Planned, following instructor guidance:
-- a maximum number of attempts, after which the deletion is marked partial instead of retrying forever
-- services telling the coordinator when they come back online, so queued deletions are re-sent
-- a recovering service applying missed deletions before it accepts traffic
+**Automatic recovery.** Every 5 seconds the worker checks `/health` on each service that has partial targets. If the service answers 200, its partial targets go back to `pending` and are retried. `POST /services/{name}/recovered` does the same requeue on request. Nothing in this repo calls it.
 
-Open question: calling the coordinator's delete twice for the same user currently creates two separate operations.
+**Pending list.** `GET /services/{name}/pending` lists the operations that are still `pending` or `partial` for that service, oldest first. The startup catch-up uses it.
 
-## Write guards (planned)
+## Startup catch-up and relay readiness
 
-Writes and deletes for the same user will lock that user's `user_state` row so they cannot race. Writes for a user marked `deleted` will be rejected. For shared records, the guard checks every owner, not just the primary `user_id`.
+When shop, delivery or marketing starts, a background thread asks the coordinator for its pending list. It runs the local `delete_user` for each entry, retrying until each one succeeds. Then it asks once more, to pick up deletions created during the first pass. If the coordinator is unreachable, it keeps asking, with a delay that grows to 30 seconds.
 
-## Data sharing between services (planned)
+Until catch-up is done, the service answers every request, including `/health`, with `503 {"status":"catching_up"}`. Catch-up does not report to the coordinator. The coordinator's own retries complete those targets once `/health` answers 200. Its repeat call is harmless, because deletion is idempotent.
 
-Today shared records are inserted into delivery by hand. Planned: shop writes outgoing data to an outbox table in the same transaction as the order, a background loop sends it to delivery and marketing with retries, receivers ignore duplicates, and each received copy records where it came from (lineage).
+Before each send, `shop-relay` and `delivery-relay` check their own service's `/health`. While it is not 200 they log `service not ready, waiting` and send nothing. So a queued message for a user whose deletion was missed is removed by catch-up before the relay can send it.
 
-## Out of scope
+## Marketing profile lock
 
-Backups, database logs, forensic erasure, caches (stretch goal), and services that don't cooperate. A service reporting a completed deletion is a status report, not proof that the data was erased.
+A profile is derived from the user's purchases. Every recompute first takes a transaction-scoped advisory lock per user: `pg_advisory_xact_lock(PROF, user_id)`, in ascending id order, after the write guard locks. A second writer for the same user waits until the first commits, then counts its purchase too. The lock is taken in all three places that recompute profiles: `POST /purchases`, `/ingest` for `purchase_created`, and `DELETE /users/{id}` for co-owners.
+
+## Fixes
+
+**Profile race.** Two purchases for the same user at the same time each recomputed the profile from their own view. The later commit could write a stale `purchase_count` or `last_product`. Recomputes now run under the per-user lock above. `scripts/test_profile_race.py` runs concurrent purchases and checks every profile against the purchases. It is based on Rohan's `repro_profile_drift.py`.
+
+**D1: missing co-owners in shop.** Deleting a user failed with 500 on every attempt in one case: they were the primary owner of an order, and the next owner by id had no shop user row. `orders.user_id` must name a shop user. Now `POST /orders` rejects unknown co-owners with 404, and deletion passes an order only to an owner who is a shop user. `scripts/test_coowner_delete.sh` covers rejection, deleting older orders with nonexistent co-owners, passing to a real co-owner, and a deleted co-owner still getting 410.
+
+**D3: record id collisions.** Ingest used `ON CONFLICT DO NOTHING` on the record, then added the message's owners anyway. A second user's order with an id already in use was merged into the first user's record. Their own copy was lost. When the first user was deleted, their data stayed under the second user. This happened after a direct `POST /shipments` or `POST /purchases`, and also when shop reused an order id before delivery and marketing had deleted the old one. The ingest collision check above fixes it. `python3 eval/repro-D3-D4/run.py . d3` passes all 9 D3 checks. They cover no merge, a clean deletion, and the second user keeping their own copy.
+
+## Known limitations
+
+- **D4: two owners deleted at once.** If both owners of a shared record are deleted at the same time in delivery or marketing, both calls return 200 but the record stays with no owners. Each deletion still sees the other's uncommitted owner row. The fix is in progress. In shop, one of the two deletions fails with 500 and the coordinator's retry removes the order.
+- **D3: a collision that never clears.** If the old record with the same id is never deleted, the new message stays pending and is retried about every 30 seconds, logging an error each time. It ends in two ways: when the old record's last owner is deleted, so the message lands, or when the new user is deleted, which removes the message from the outbox. It never ends if the old record passes to another co-owner, because the record then outlives the deletion.
+- **D3: content match ignores owners.** A resend counts as the same record if its content fields match, even if its co-owner list differs. Its owners are then added to the existing record.
+- **D1: older orders with nonexistent co-owners.** Orders stored before the fix can name a co-owner with no shop user. Shop deletes such an order. Delivery and marketing keep their copies under a user id that belongs to nobody, so no deletion request will ever remove them.
+- **Shared fields.** Fields on a shared record, such as a shipment's address, stay with the remaining owner.
+- **Startup needs the coordinator.** A service that starts while the coordinator is unreachable answers 503 until the coordinator answers.
+- **Concurrency.** Races are tested for the cases in `scripts/` and in the evaluation. That does not prove every possible interleaving is safe.
+- **Out of scope.** Backups, database logs, forensic erasure, caches, and services that don't cooperate. A service reporting a completed deletion is a status report, not proof that the data was erased.
