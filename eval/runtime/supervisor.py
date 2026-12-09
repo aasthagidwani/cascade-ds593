@@ -33,7 +33,6 @@ def kill():
 
 
 def watch():
-    global restart_at
     while True:
         with lock:
             if children:

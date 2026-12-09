@@ -123,7 +123,7 @@ A profile is derived from the user's purchases. Every recompute first takes a tr
 
 ## Fixes
 
-**Profile race.** Two purchases for the same user at the same time each recomputed the profile from their own view. The later commit could write a stale `purchase_count` or `last_product`. Recomputes now run under the per-user lock above. `scripts/test_profile_race.py` runs concurrent purchases and checks every profile against the purchases. It is based on Rohan's `repro_profile_drift.py`.
+**Profile race.** Two purchases for the same user at the same time each recomputed the profile from their own view. The later commit could write a stale `purchase_count` or `last_product`. Recomputes now run under the per-user lock above. `scripts/test_profile_race.py` runs concurrent purchases and checks every profile against the purchases. It is based on Rohan's original reproducer, `archive/repro_profile_drift.py`.
 
 **D1: missing co-owners in shop.** Deleting a user failed with 500 on every attempt in one case: they were the primary owner of an order, and the next owner by id had no shop user row. `orders.user_id` must name a shop user. Now `POST /orders` rejects unknown co-owners with 404, and deletion passes an order only to an owner who is a shop user. `scripts/test_coowner_delete.sh` covers rejection, deleting older orders with nonexistent co-owners, passing to a real co-owner, and a deleted co-owner still getting 410.
 

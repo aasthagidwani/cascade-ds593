@@ -17,7 +17,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger("delivery.catchup")
 
 DATABASE_URL = os.environ["DATABASE_URL"]
-# Cascade evaluation overlay. Guards need READ COMMITTED (psycopg/PostgreSQL default).
+# Write guards (CASCADE_GUARDS=1) need READ COMMITTED, the psycopg/PostgreSQL default.
 GUARDS = os.environ.get("CASCADE_GUARDS") == "1"
 
 # Startup catch-up: until READY, every endpoint (including /health) answers 503.
@@ -150,8 +150,7 @@ def ingest_message(msg: IngestMessage, request: Request):
             detail="X-Msg-Id must be a UUID",
         )
 
-    payload = msg.payload or {}
-    shipment = payload
+    shipment = msg.payload or {}
     owner_ids = list(dict.fromkeys([shipment.get("user_id"), *shipment.get("co_owner_ids", [])]))
 
     try:
@@ -398,24 +397,14 @@ def get_shipments():
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT shipment_id, user_id, order_id, address
-                FROM shipments
-                ORDER BY shipment_id
+                SELECT s.shipment_id, s.user_id, s.order_id, s.address,
+                       ARRAY(SELECT so.user_id FROM shipment_owners so
+                             WHERE so.shipment_id = s.shipment_id ORDER BY so.user_id) AS owners
+                FROM shipments s
+                ORDER BY s.shipment_id
                 """
             )
             shipments = cursor.fetchall()
-
-    for shipment in shipments:
-        with psycopg.connect(
-            DATABASE_URL,
-            row_factory=dict_row,
-        ) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT user_id FROM shipment_owners WHERE shipment_id = %s ORDER BY user_id",
-                    (shipment["shipment_id"],),
-                )
-                shipment["owners"] = [row["user_id"] for row in cursor.fetchall()]
 
     return {"shipments": shipments}
 

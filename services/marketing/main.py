@@ -16,7 +16,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger("marketing.catchup")
 
 DATABASE_URL = os.environ["DATABASE_URL"]
-# Cascade evaluation overlay. Guards need READ COMMITTED (psycopg/PostgreSQL default).
+# Write guards (CASCADE_GUARDS=1) need READ COMMITTED, the psycopg/PostgreSQL default.
 GUARDS = os.environ.get("CASCADE_GUARDS") == "1"
 
 # Startup catch-up: until READY, every endpoint (including /health) answers 503.
@@ -445,24 +445,14 @@ def get_purchases():
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT purchase_id, user_id, order_id, product, source
-                FROM purchases
-                ORDER BY purchase_id
+                SELECT p.purchase_id, p.user_id, p.order_id, p.product, p.source,
+                       ARRAY(SELECT po.user_id FROM purchase_owners po
+                             WHERE po.purchase_id = p.purchase_id ORDER BY po.user_id) AS owners
+                FROM purchases p
+                ORDER BY p.purchase_id
                 """
             )
             purchases = cursor.fetchall()
-
-    for purchase in purchases:
-        with psycopg.connect(
-            DATABASE_URL,
-            row_factory=dict_row,
-        ) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT user_id FROM purchase_owners WHERE purchase_id = %s ORDER BY user_id",
-                    (purchase["purchase_id"],),
-                )
-                purchase["owners"] = [row["user_id"] for row in cursor.fetchall()]
 
     return {"purchases": purchases}
 

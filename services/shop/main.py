@@ -17,7 +17,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger("shop.catchup")
 
 DATABASE_URL = os.environ["DATABASE_URL"]
-# Cascade evaluation overlay. Guards need READ COMMITTED (psycopg/PostgreSQL default).
+# Write guards (CASCADE_GUARDS=1) need READ COMMITTED, the psycopg/PostgreSQL default.
 GUARDS = os.environ.get("CASCADE_GUARDS") == "1"
 
 # Startup catch-up: until READY, every endpoint (including /health) answers 503.
@@ -210,17 +210,6 @@ def delete_user(user_id: int):
                 "DELETE FROM order_owners WHERE user_id = %s",
                 (user_id,),
             )
-
-            cursor.execute(
-                """
-                SELECT order_id
-                FROM orders o
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM order_owners oo WHERE oo.order_id = o.order_id
-                )
-                """
-            )
-            orphaned_orders = [row[0] for row in cursor.fetchall()]
 
             cursor.execute(
                 """
@@ -465,21 +454,15 @@ def get_orders():
     ) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT order_id, user_id, product FROM orders ORDER BY order_id"
+                """
+                SELECT o.order_id, o.user_id, o.product,
+                       ARRAY(SELECT oo.user_id FROM order_owners oo
+                             WHERE oo.order_id = o.order_id ORDER BY oo.user_id) AS owners
+                FROM orders o
+                ORDER BY o.order_id
+                """
             )
             orders = cursor.fetchall()
-
-    for order in orders:
-        with psycopg.connect(
-            DATABASE_URL,
-            row_factory=dict_row,
-        ) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT user_id FROM order_owners WHERE order_id = %s ORDER BY user_id",
-                    (order["order_id"],),
-                )
-                order["owners"] = [row["user_id"] for row in cursor.fetchall()]
 
     return {"orders": orders}
 

@@ -44,6 +44,17 @@ November (`rq1_*`, `rq2_*`, `rq3_*`, `rq3del_*`, `rq3tomb_C`). Mode `final` is t
 `rq3tomb_final.json` and the paired cost run in `results/paired/`. `results/FINAL_REF` names the commit that
 `rq1_final` and `rq2_final` were measured on. The November files were not rerun or overwritten.
 
+**Cleanup after the measured version.** A later refactor changes `services/` after `0b55d92` with no intended
+behavior change: dead code removed (an unused query in shop's delete, an unused import, a migration nothing applies), the
+relays' three retry updates merged into one helper with the same SQL, and the list endpoints (`GET /orders`,
+`/shipments`, `/purchases`, which no experiment calls) reading owners in one query. No path the experiments drive
+changed except one fewer unlocked `SELECT` in shop's delete, so the committed correctness results still describe the released
+behavior. Performance figures (RQ3, storage, the paired run) apply to the measured commits only: the refactored
+version was not benchmarked again. Checks on the refactored code: `run_all.sh` 151 PASS
+(`results/regression_suite_cleanup.txt`), D3/D4 repro 14/14 and `run.py . shop` all pass, harness tests 15 passed,
+and one seed of RQ1 (24/24) and RQ2 (90/90) with no residue, stale writes or collateral, run in a temporary copy
+(not written to `results/`).
+
 | Mode | Application | Retry limit | Write guards |
 |---|---|---|---|
 | main | `056393f` unmodified | 5, then `partial` | none |
