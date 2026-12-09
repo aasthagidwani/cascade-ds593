@@ -287,6 +287,27 @@ def ingest_message(msg: IngestMessage, request: Request):
                             payload.get("source"),
                         ),
                     )
+                    if cursor.rowcount == 0:
+                        # The ID is taken. The same record sent again is fine; a different
+                        # record with this ID must not be merged into it. Roll back everything
+                        # and let the relay retry until the existing record is deleted.
+                        expected = (payload.get("user_id"), payload.get("order_id"),
+                                    payload.get("product"), payload.get("source"))
+                        cursor.execute(
+                            "SELECT user_id, order_id, product, source FROM purchases WHERE purchase_id = %s",
+                            (payload.get("purchase_id"),),
+                        )
+                        stored = cursor.fetchone()
+                        if stored != expected:
+                            logging.getLogger("marketing.ingest").error(
+                                "ingest collision: msg_id=%s table=purchases id=%s stored_user_id=%s message_user_id=%s",
+                                msg_id, payload.get("purchase_id"), stored[0] if stored else None, payload.get("user_id"),
+                            )
+                            raise HTTPException(
+                                status_code=409,
+                                detail={"status": "collision", "msg_id": msg_id, "table": "purchases",
+                                        "id": payload.get("purchase_id")},
+                            )
 
                     for owner_id in owner_ids:
                         cursor.execute(
@@ -346,6 +367,24 @@ def ingest_message(msg: IngestMessage, request: Request):
                             "delivery",
                         ),
                     )
+                    if cursor.rowcount == 0:
+                        # Same rule as purchases above.
+                        expected = (payload.get("user_id"), payload.get("order_id"), payload.get("address"))
+                        cursor.execute(
+                            "SELECT user_id, order_id, address FROM delivery_events WHERE event_id = %s",
+                            (event_id,),
+                        )
+                        stored = cursor.fetchone()
+                        if stored != expected:
+                            logging.getLogger("marketing.ingest").error(
+                                "ingest collision: msg_id=%s table=delivery_events id=%s stored_user_id=%s message_user_id=%s",
+                                msg_id, event_id, stored[0] if stored else None, payload.get("user_id"),
+                            )
+                            raise HTTPException(
+                                status_code=409,
+                                detail={"status": "collision", "msg_id": msg_id, "table": "delivery_events",
+                                        "id": event_id},
+                            )
 
                     for owner_id in owner_ids:
                         cursor.execute(

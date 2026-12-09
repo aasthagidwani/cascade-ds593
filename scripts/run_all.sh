@@ -60,4 +60,7 @@ bash "$ROOT_DIR/scripts/test_catchup.sh"
 echo "=== running test_profile_race.py ==="
 python3 "$ROOT_DIR/scripts/test_profile_race.py"
 
+echo "=== running test_coowner_delete.sh ==="
+bash "$ROOT_DIR/scripts/test_coowner_delete.sh"
+
 echo "PASS: all regression checks passed"

@@ -185,6 +185,26 @@ def ingest_message(msg: IngestMessage, request: Request):
                         shipment.get("address"),
                     ),
                 )
+                if cursor.rowcount == 0:
+                    # The ID is taken. The same record sent again is fine; a different record
+                    # with this ID must not be merged into it. Roll back everything and let the
+                    # relay retry until the existing record is deleted.
+                    expected = (shipment.get("user_id"), shipment.get("order_id"), shipment.get("address"))
+                    cursor.execute(
+                        "SELECT user_id, order_id, address FROM shipments WHERE shipment_id = %s",
+                        (shipment.get("shipment_id"),),
+                    )
+                    stored = cursor.fetchone()
+                    if stored != expected:
+                        logging.getLogger("delivery.ingest").error(
+                            "ingest collision: msg_id=%s table=shipments id=%s stored_user_id=%s message_user_id=%s",
+                            msg_id, shipment.get("shipment_id"), stored[0] if stored else None, shipment.get("user_id"),
+                        )
+                        raise HTTPException(
+                            status_code=409,
+                            detail={"status": "collision", "msg_id": msg_id, "table": "shipments",
+                                    "id": shipment.get("shipment_id")},
+                        )
 
                 for owner_id in owner_ids:
                     cursor.execute(

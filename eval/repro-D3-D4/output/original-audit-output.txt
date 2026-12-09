@@ -1,0 +1,21 @@
+# Dec 8 audit, application 6d64fac5305cc82e74887026ad4e93f07a8c7b88.
+# Copied from the audit session's console, filtered to the probe lines (no log file was saved then).
+# Line breaks inside a record are PowerShell wrapping.
+
+--- python -m harness.audit_probe   (D4 part; the same run also covered D1/D2, omitted here)
+race delivery: create=201
+race delivery: both deletes reached commit point concurrently
+race delivery: answers={1: 200, 2: 200} shipments=[{'shipment_id': 1, 'user_id': 2, 'order_id': 1, 'address': 'SYNTH 1 
+Example St'}] shipment_owners=[]
+race marketing: create=201
+race marketing: both deletes reached commit point concurrently
+race marketing: answers={2: 200, 1: 200} purchases=[{'purchase_id': 1, 'user_id': 2, 'order_id': 1, 'product': 'SYNTH 
+item', 'source': 'api'}] purchase_owners=[]
+
+--- python -m harness.audit_probe2   (D3)
+shipment 7 for user 1: 201
+shop order 7 for user 2: 201
+before delete: owners [{'user_id': 1}, {'user_id': 2}]
+coordinator: {'marketing': 'completed', 'delivery': 'completed', 'shop': 'completed'}
+collision: delivery.shipments after deleting user 1: [{'shipment_id': 7, 'user_id': 2, 'order_id': 7, 'address': 
+'CNRY1Z 1 Example St'}]

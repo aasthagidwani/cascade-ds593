@@ -174,12 +174,16 @@ def delete_user(user_id: int):
             owned_orders = [row[0] for row in cursor.fetchall()]
 
             for order_id in owned_orders:
+                # The order passes to the lowest-id other owner that is a shop user
+                # (orders.user_id references users). Owner rows for ids with no shop user
+                # can exist from before unknown co-owners were rejected.
                 cursor.execute(
                     """
-                    SELECT user_id
-                    FROM order_owners
-                    WHERE order_id = %s AND user_id != %s
-                    ORDER BY user_id
+                    SELECT oo.user_id
+                    FROM order_owners oo
+                    JOIN users u ON u.user_id = oo.user_id
+                    WHERE oo.order_id = %s AND oo.user_id != %s
+                    ORDER BY oo.user_id
                     LIMIT 1
                     """,
                     (order_id, user_id),
@@ -189,6 +193,17 @@ def delete_user(user_id: int):
                     cursor.execute(
                         "UPDATE orders SET user_id = %s WHERE order_id = %s AND user_id = %s",
                         (replacement_owner[0], order_id, user_id),
+                    )
+                else:
+                    # No other owner is a shop user: drop the owner rows of nonexistent
+                    # users so the order is orphaned and deleted below.
+                    cursor.execute(
+                        """
+                        DELETE FROM order_owners oo
+                        WHERE oo.order_id = %s AND oo.user_id != %s
+                          AND NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = oo.user_id)
+                        """,
+                        (order_id, user_id),
                     )
 
             cursor.execute(
@@ -313,6 +328,22 @@ def create_order(order: NewOrder):
             with connection.cursor() as cursor:
                 if GUARDS and not lock_owners(cursor, owner_ids):
                     raise HTTPException(status_code=410, detail="An owner is deleted")
+                # Every co-owner must be a shop user. Checked after the guard (a deleted
+                # co-owner stays 410), whose share locks keep these users from being
+                # deleted before commit. Raising rolls back the guard's user_state rows.
+                co_owner_ids = [owner for owner in owner_ids if owner != order.user_id]
+                if co_owner_ids:
+                    cursor.execute(
+                        "SELECT user_id FROM users WHERE user_id = ANY(%s)",
+                        (co_owner_ids,),
+                    )
+                    known = {row[0] for row in cursor.fetchall()}
+                    missing = [owner for owner in co_owner_ids if owner not in known]
+                    if missing:
+                        raise HTTPException(
+                            status_code=404,
+                            detail=f"Co-owner does not exist: {missing}",
+                        )
                 cursor.execute(
                     """
                     INSERT INTO orders (order_id, user_id, product, address)
