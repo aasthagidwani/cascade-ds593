@@ -1,4 +1,4 @@
-fastapi
-uvicorn
-psycopg[binary]
-httpx
+fastapi==0.165.2
+uvicorn==0.56.0
+psycopg[binary]==3.3.9
+httpx==0.29.0
