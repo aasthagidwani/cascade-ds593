@@ -12,7 +12,7 @@ python run.py <path-to-your-checkout>
 ```
 
 It tests the files as they are in the checkout, uncommitted edits included, and does not modify them.
-**Today: 14 checks fail, exit 1. Fixed: `all checks passed`, exit 0.**
+**At `6d64fac`: 14 checks fail, exit 1. Fixed: `all checks passed`, exit 0. At `0b55d92` (D1, D3 and D4 fixes merged): all 14 pass, exit 0 (`output/rerun-check-0b55d92.txt`).**
 Add `d3` or `d4` to run only one of the two.
 
 The audit's original scripts, unchanged (they only print, and `audit_probe.py` also runs D1/D2):
@@ -27,7 +27,10 @@ python run.py <path-to-your-checkout> original
 | `probes/audit_probe2.py` | original D3 probe (shipment case) |
 | `probes/check.py` | PASS/FAIL checks built on those two |
 | `output/original-audit-output.txt` | what the audit observed |
-| `output/rerun-*.txt` | today's output on a clean `6d64fac`, including the control and shop runs |
+| `output/rerun-*-6d64fac.txt` | output on a clean `6d64fac`, including the control and shop runs |
+| `output/rerun-check-0b55d92.txt` | the same check on `0b55d92`, after the fixes |
+| `probes/check_shop.py`, `python run.py <checkout> shop` | D1, D2 and the shop variant of D4 as PASS/FAIL: an order stored before the D1 fix, a shop restarted with that deletion pending, and two shop owners deleted at once |
+| `output/rerun-shop-6d64fac.txt`, `output/rerun-shop-0b55d92.txt` | that check on `6d64fac` (4 FAIL) and on `0b55d92` (all pass); the shop-D4 check passes on both, with one 500 and a retry |
 
 ## Expected and actual
 
@@ -58,15 +61,14 @@ seeing the other's uncommitted row. It needs two deletions in flight in one serv
 
 - D3 and D4 change **different functions in the same two files**. Both act on the same record and owner
   rows, so run the full check again once both are merged.
-- Branch `aastha-fixes` (`e721b26`) already edits shop `create_order` and `delete_user`. Any shop change
-  for D4 should start from that branch.
+- Branch `aastha-fixes` (`e721b26`, since merged) edited shop `create_order` and `delete_user`.
 - Shop does not leave data silently: when the two deletions overlap, one returns 500 and the retry
-  removes the order (checked at `6d64fac`).
+  removes the order (checked at `6d64fac` and again at `0b55d92`, see `python run.py <checkout> shop`).
 
 ## Reading the results
 
-- The check was run against correct behaviour (distinct IDs; deletions one after the other) and passed.
-  It has not been run against a real fix.
+- The check was first run against correct behaviour (distinct IDs; deletions one after the other) and
+  passed. It failed 14 checks at `6d64fac` and passes all 14 at `0b55d92`, after the D1, D3 and D4 fixes.
 - `timed out waiting for both deletes paused` is not a failure: it means one deletion now waits for the
   other. The PASS/FAIL line decides.
 - A D3 fix that discards the colliding message will still fail `user 2 keeps own copy`.

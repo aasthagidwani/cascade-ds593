@@ -16,7 +16,7 @@ from .rq3 import CONFIGS
 from .stack import RESULTS
 
 MODES = ["main", "A", "B", "C", "final"]
-LABEL = {"main": "main (as is)", "A": "A one-shot", "B": "B retries", "C": "C + guards", "final": "final (team)"}
+LABEL = {"main": "pre-integration 056393f", "A": "A one-shot", "B": "B retries", "C": "C + guards", "final": "final 0b55d92"}
 COLOR = {"A": "#257de0", "B": "#f47230", "C": "#00b894", "main": "#f2a600", "final": "#7a52cc"}
 INK, MUTED = "#1f1f1e", "#6f6e69"
 BLUES = LinearSegmentedColormap.from_list("blues", ["#f4f8fe", "#9dc8f7", "#338ced", "#0e3d7e"])
@@ -179,7 +179,10 @@ def rq2() -> str:
             "a coordinator restart is sent again (not counted in requests), also in A. A request that timed out can "
             "still be executed later, so an 'incomplete' deletion may have left no rows. Main's 5th and last attempt "
             "comes about 30 s after the first, so its 30 s outage result is borderline. "
-            "The main, A, B and C stacks ran concurrently on one machine, so p95 values are indicative only. "
+            "The main, A, B and C stacks ran concurrently on one machine, so p95 values are indicative only; the final stack ran alone, "
+            "on another day, so its rows are not like-for-like with them. After the 60 s outage final completes later than C "
+            "(p50 65.6 s against 62.5 s, 5.6 s against 2.6 s after recovery), consistent with its coordinator marking the "
+            "target partial after 5 attempts and requeueing it on a 5 s health check (not isolated). "
             "No writes happen during these faults, so RQ2 says nothing about write guards. RQ1 and RQ2 were run "
             "before reset() began killing in-flight requests between trials; they recorded no harness errors.\n\n")
     text += table(["fault", "mode", "trials", "completed", "incomplete", "p50 total", "p95 total",
@@ -188,6 +191,34 @@ def rq2() -> str:
     if errors:
         text += f"\nHarness errors (excluded): {[(e['mode'], e['fault'], e['seed'], e['error']) for e in errors]}\n"
     return text
+
+
+def overhead_rows(rows, new, base):
+    """`new` minus `base` for the same size, operation, load and repetition. Sizes are combined within a
+    repetition first, because only the repetitions are separate runs."""
+    paired = {(r["mode"], r["users"], r["records"], r["op"], r["load"], r["repetition"]): r
+              for r in rows if r["op"] != "delete"}
+    differences = defaultdict(lambda: defaultdict(list))
+    for key, a in paired.items():
+        b = paired.get((base, *key[1:]))
+        if key[0] == new and b:
+            differences[key[3], key[4]][key[5]].append((
+                a["p50_ms"] - b["p50_ms"], a["p95_ms"] - b["p95_ms"],
+                100 * (a["throughput"] / b["throughput"] - 1)))
+    overhead = []
+    for (op, level), by_repetition in sorted(differences.items()):
+        p50, p95, rate = ([statistics.median(x[i] for x in d) for d in by_repetition.values()] for i in range(3))
+        overhead.append([
+            op, level, len(p50), f"{statistics.median(p50):+.1f} [{min(p50):+.1f} to {max(p50):+.1f}]",
+            f"{statistics.median(p95):+.1f}",
+            f"{statistics.median(rate):+.0f}% [{min(rate):+.0f} to {max(rate):+.0f}]" if level == "closed8"
+            else "(fixed rate)",
+            f"{sum(v > 0 for v in p50)}/{len(p50)}"])
+    return overhead
+
+
+def overhead_header(new):
+    return ["operation", "load", "repetitions", "p50 ms", "p95 ms", "throughput", f"repetitions with {new} slower"]
 
 
 def rq3() -> str:
@@ -249,26 +280,7 @@ def rq3() -> str:
         fig.savefig(RESULTS / "rq3_latency.png")
         plt.close(fig)
 
-    # Guard overhead: C minus B for the same size, operation, load and repetition. Sizes are combined
-    # within a repetition first, because only the repetitions are separate runs.
-    paired = {(r["mode"], r["users"], r["records"], r["op"], r["load"], r["repetition"]): r
-              for r in rows if r["op"] != "delete"}
-    differences = defaultdict(lambda: defaultdict(list))
-    for key, c in paired.items():
-        b = paired.get(("B", *key[1:]))
-        if key[0] == "C" and b:
-            differences[key[3], key[4]][key[5]].append((
-                c["p50_ms"] - b["p50_ms"], c["p95_ms"] - b["p95_ms"],
-                100 * (c["throughput"] / b["throughput"] - 1)))
-    overhead = []
-    for (op, level), by_repetition in sorted(differences.items()):
-        p50, p95, rate = ([statistics.median(x[i] for x in d) for d in by_repetition.values()] for i in range(3))
-        overhead.append([
-            op, level, len(p50), f"{statistics.median(p50):+.1f} [{min(p50):+.1f} to {max(p50):+.1f}]",
-            f"{statistics.median(p95):+.1f}",
-            f"{statistics.median(rate):+.0f}% [{min(rate):+.0f} to {max(rate):+.0f}]" if level == "closed8"
-            else "(fixed rate)",
-            f"{sum(v > 0 for v in p50)}/{len(p50)}"])
+    overhead = overhead_rows(rows, "C", "B")
 
     text = ("## RQ3 cost\n\nMedian over repetitions [min-max]. B = guards off, C = guards on. Relays are stopped "
             "during measurement; each load point is 4 s after 1 s warm-up. The guards check writes only; the "
@@ -279,8 +291,7 @@ def rq3() -> str:
             "receiving service's /ingest request only, not the relay or the end-to-end propagation.\n\n")
     if overhead:
         text += ("### Guard overhead (C minus B per repetition, median over sizes)\n\n" + table(
-            ["operation", "load", "repetitions", "p50 ms", "p95 ms", "throughput", "repetitions with C slower"],
-            overhead) + "\n### All measurements\n\n")
+            overhead_header("C"), overhead) + "\n### All measurements\n\n")
     if latency:
         text += table(["users", "records", "operation", "load", "mode", "reps", "req/s", "p50 ms", "p95 ms", "errors"],
                       latency)
@@ -341,9 +352,43 @@ def storage() -> str:
          "total before deletion (all data)", "total before vacuum"], rows)
 
 
+def final_vs_c() -> str:
+    """Request and deletion cost of the final application against mode C, from the paired run in results/paired/
+    (both modes alternated on one machine with the same library versions; see eval/README.md)."""
+    folder = RESULTS / "paired"
+    rows = []
+    for path in sorted(folder.glob("rq3_*.json")):
+        rows += json.loads(path.read_text())["rows"]
+    if not rows:
+        return ""
+    text = ("\n## Final application against mode C (paired run)\n\nBoth modes were measured in alternating "
+            "repetitions on one machine, in a throwaway clone, with the library versions in the final "
+            "application's requirements files (so C here differs from the committed C runs above in those "
+            "versions and in being re-measured). Differences are final minus C, per repetition and size, median "
+            f"over repetitions [min to max]. {sum(r['errors'] for r in rows)} request errors in the paired run.\n\n")
+    text += table(overhead_header("final"), overhead_rows(rows, "final", "C"))
+    deletions = defaultdict(list)
+    for path in sorted(folder.glob("rq3del_*.json")):
+        for r in json.loads(path.read_text())["rows"]:
+            deletions[r["users"], r["records"], r["mode"]].append(r)
+    if deletions:
+        lines = []
+        for (users, records, mode), v in sorted(deletions.items(), key=lambda k: (k[0][:2], MODES.index(k[0][2]))):
+            direct = " / ".join(fmt(statistics.median(t["direct_median_ms"][s] for t in v))
+                                for s in ("shop", "delivery", "marketing"))
+            done = f"{sum(t['completed'] for t in v)}/{sum(t['requested'] for t in v)}"
+            times = [t["median_s"] for t in v if t["median_s"] is not None]
+            lines.append([users, records, LABEL[mode], len(v), direct, done,
+                          fmt(statistics.median(times), 2) if times else "-"])
+        text += "\n### Deletion cost (paired run)\n\n" + table(
+            ["users", "records", "mode", "reps", "direct delete ms (shop/delivery/marketing)", "completed",
+             "end-to-end median s"], lines)
+    return text
+
+
 def main():
     text = "# Evaluation results (generated by harness.report; do not edit)\n\n"
-    text += "\n".join(part for part in (rq1(), rq2(), rq3()) if part)
+    text += "\n".join(part for part in (rq1(), rq2(), rq3(), final_vs_c()) if part)
     (RESULTS / "SUMMARY.md").write_text(text, newline="\n")
     print(text)
 

@@ -4,110 +4,132 @@
 
 "Inserts after committed tombstone" does not include writes that started before the tombstone committed and committed after it; those show up only as rows left.
 
-Rows left counts every database row that still names or contains the user, including message payloads kept in outbox tables after sending; those are queued copies, not application records. Exception: tombstones, dedupe ids and coordinator records are meant to be retained (they keep the user id) and count only if they contain personal text. Outbox rows among rows left after completion: 607 of 1378 for main (as is), 27 of 729 for A one-shot, 35 of 798 for B retries.
+Rows left counts every database row that still names or contains the user, including message payloads kept in outbox tables after sending; those are queued copies, not application records. Exception: tombstones, dedupe ids and coordinator records are meant to be retained (they keep the user id) and count only if they contain personal text. Outbox rows among rows left after completion: 607 of 1378 for pre-integration 056393f, 27 of 729 for A one-shot, 35 of 798 for B retries.
 
 A, B and C run the evaluation's reference implementation (overlay/cascade.patch) on the pinned application, not the team's released code.
 
 | mode | trials | trials with leftovers | deletions completed | rows left after completion | rows left (incomplete) | inserts after committed tombstone | readable after completion | collateral | profile drift |
 |---|---|---|---|---|---|---|---|---|---|
-| main (as is) | 65 | 65 | 120/120 | 1378 | 0 | 568 | 289 | 0 | 0 |
+| pre-integration 056393f | 65 | 65 | 120/120 | 1378 | 0 | 568 | 289 | 0 | 0 |
 | A one-shot | 65 | 50 | 115/120 | 729 | 100 | 558 | 269 | 0 | 0 |
 | B retries | 65 | 55 | 120/120 | 798 | 0 | 565 | 285 | 0 | 1 |
 | C + guards | 65 | 0 | 120/120 | 0 | 0 | 0 | 0 | 0 | 1 |
+| final 0b55d92 | 65 | 0 | 120/120 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 | scenario | mode | trials | with leftovers | incomplete | rows left after completion | rows left (incomplete) | inserts after committed tombstone | readable after completion | collateral | profile drift |
 |---|---|---|---|---|---|---|---|---|---|---|
-| quiet | main (as is) | 5 | 5 | 0 | 90 | 0 | 0 | 0 | 0 | 0 |
+| quiet | pre-integration 056393f | 5 | 5 | 0 | 90 | 0 | 0 | 0 | 0 | 0 |
 | quiet | A one-shot | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | quiet | B retries | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | quiet | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| delayed_from_shop | main (as is) | 5 | 5 | 0 | 80 | 0 | 35 | 15 | 0 | 0 |
+| quiet | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| delayed_from_shop | pre-integration 056393f | 5 | 5 | 0 | 80 | 0 | 35 | 15 | 0 | 0 |
 | delayed_from_shop | A one-shot | 5 | 5 | 0 | 55 | 0 | 35 | 15 | 0 | 0 |
 | delayed_from_shop | B retries | 5 | 5 | 0 | 55 | 0 | 35 | 15 | 0 | 0 |
 | delayed_from_shop | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| delayed_from_delivery | main (as is) | 5 | 5 | 0 | 45 | 0 | 10 | 0 | 0 | 0 |
+| delayed_from_shop | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| delayed_from_delivery | pre-integration 056393f | 5 | 5 | 0 | 45 | 0 | 10 | 0 | 0 | 0 |
 | delayed_from_delivery | A one-shot | 5 | 5 | 0 | 15 | 0 | 10 | 0 | 0 | 0 |
 | delayed_from_delivery | B retries | 5 | 5 | 0 | 15 | 0 | 10 | 0 | 0 | 0 |
 | delayed_from_delivery | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| duplicate_message | main (as is) | 5 | 5 | 0 | 15 | 0 | 0 | 0 | 0 | 0 |
+| delayed_from_delivery | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| duplicate_message | pre-integration 056393f | 5 | 5 | 0 | 15 | 0 | 0 | 0 | 0 | 0 |
 | duplicate_message | A one-shot | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | duplicate_message | B retries | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | duplicate_message | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| old_record_republished | main (as is) | 5 | 5 | 0 | 75 | 0 | 35 | 15 | 0 | 0 |
+| duplicate_message | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| old_record_republished | pre-integration 056393f | 5 | 5 | 0 | 75 | 0 | 35 | 15 | 0 | 0 |
 | old_record_republished | A one-shot | 5 | 5 | 0 | 60 | 0 | 35 | 15 | 0 | 0 |
 | old_record_republished | B retries | 5 | 5 | 0 | 60 | 0 | 35 | 15 | 0 | 0 |
 | old_record_republished | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| late_api_write | main (as is) | 5 | 5 | 0 | 40 | 0 | 25 | 15 | 0 | 0 |
+| old_record_republished | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| late_api_write | pre-integration 056393f | 5 | 5 | 0 | 40 | 0 | 25 | 15 | 0 | 0 |
 | late_api_write | A one-shot | 5 | 5 | 0 | 25 | 0 | 25 | 15 | 0 | 0 |
 | late_api_write | B retries | 5 | 5 | 0 | 25 | 0 | 25 | 15 | 0 | 0 |
 | late_api_write | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| paused_shop_order | main (as is) | 5 | 5 | 0 | 80 | 0 | 35 | 15 | 0 | 0 |
+| late_api_write | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| paused_shop_order | pre-integration 056393f | 5 | 5 | 0 | 80 | 0 | 35 | 15 | 0 | 0 |
 | paused_shop_order | A one-shot | 5 | 0 | 5 | 0 | 100 | 35 | 0 | 0 | 0 |
 | paused_shop_order | B retries | 5 | 5 | 0 | 55 | 0 | 35 | 15 | 0 | 0 |
 | paused_shop_order | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| paused_delivery_api | main (as is) | 5 | 5 | 0 | 25 | 0 | 0 | 5 | 0 | 0 |
+| paused_shop_order | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| paused_delivery_api | pre-integration 056393f | 5 | 5 | 0 | 25 | 0 | 0 | 5 | 0 | 0 |
 | paused_delivery_api | A one-shot | 5 | 5 | 0 | 10 | 0 | 0 | 5 | 0 | 0 |
 | paused_delivery_api | B retries | 5 | 5 | 0 | 10 | 0 | 0 | 5 | 0 | 0 |
 | paused_delivery_api | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| paused_delivery_ingest | main (as is) | 5 | 5 | 0 | 50 | 0 | 10 | 5 | 0 | 0 |
+| paused_delivery_api | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| paused_delivery_ingest | pre-integration 056393f | 5 | 5 | 0 | 50 | 0 | 10 | 5 | 0 | 0 |
 | paused_delivery_ingest | A one-shot | 5 | 5 | 0 | 35 | 0 | 10 | 5 | 0 | 0 |
 | paused_delivery_ingest | B retries | 5 | 5 | 0 | 35 | 0 | 10 | 5 | 0 | 0 |
 | paused_delivery_ingest | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| paused_marketing_api | main (as is) | 5 | 5 | 0 | 30 | 0 | 5 | 10 | 0 | 0 |
+| paused_delivery_ingest | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| paused_marketing_api | pre-integration 056393f | 5 | 5 | 0 | 30 | 0 | 5 | 10 | 0 | 0 |
 | paused_marketing_api | A one-shot | 5 | 5 | 0 | 15 | 0 | 5 | 10 | 0 | 0 |
 | paused_marketing_api | B retries | 5 | 5 | 0 | 15 | 0 | 5 | 10 | 0 | 0 |
 | paused_marketing_api | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| paused_marketing_purchase | main (as is) | 5 | 5 | 0 | 35 | 0 | 5 | 10 | 0 | 0 |
+| paused_marketing_api | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| paused_marketing_purchase | pre-integration 056393f | 5 | 5 | 0 | 35 | 0 | 5 | 10 | 0 | 0 |
 | paused_marketing_purchase | A one-shot | 5 | 5 | 0 | 15 | 0 | 0 | 5 | 0 | 0 |
 | paused_marketing_purchase | B retries | 5 | 5 | 0 | 15 | 0 | 0 | 5 | 0 | 0 |
 | paused_marketing_purchase | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| paused_marketing_event | main (as is) | 5 | 5 | 0 | 30 | 0 | 0 | 0 | 0 | 0 |
+| paused_marketing_purchase | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| paused_marketing_event | pre-integration 056393f | 5 | 5 | 0 | 30 | 0 | 0 | 0 | 0 | 0 |
 | paused_marketing_event | A one-shot | 5 | 5 | 0 | 15 | 0 | 0 | 0 | 0 | 0 |
 | paused_marketing_event | B retries | 5 | 5 | 0 | 15 | 0 | 0 | 0 | 0 | 0 |
 | paused_marketing_event | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| concurrent_traffic | main (as is) | 5 | 5 | 0 | 783 | 0 | 408 | 199 | 0 | 0 |
+| paused_marketing_event | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| concurrent_traffic | pre-integration 056393f | 5 | 5 | 0 | 783 | 0 | 408 | 199 | 0 | 0 |
 | concurrent_traffic | A one-shot | 5 | 5 | 0 | 484 | 0 | 403 | 199 | 0 | 0 |
 | concurrent_traffic | B retries | 5 | 5 | 0 | 498 | 0 | 410 | 200 | 0 | 1 |
 | concurrent_traffic | C + guards | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| concurrent_traffic | final 0b55d92 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## RQ2 failures
 
-Times in seconds, completed deletions only; incomplete ones are counted separately. A is the team's single-worker queue with one request per service and no retry, so requests the worker has not reached yet when a fault ends still succeed. Because the task is stored, a request interrupted by a coordinator restart is sent again (not counted in requests), also in A. A request that timed out can still be executed later, so an 'incomplete' deletion may have left no rows. Main's 5th and last attempt comes about 30 s after the first, so its 30 s outage result is borderline. The main, A, B and C stacks ran concurrently on one machine, so p95 values are indicative only. No writes happen during these faults, so RQ2 says nothing about write guards. RQ1 and RQ2 were run before reset() began killing in-flight requests between trials; they recorded no harness errors.
+Times in seconds, completed deletions only; incomplete ones are counted separately. A is the team's single-worker queue with one request per service and no retry, so requests the worker has not reached yet when a fault ends still succeed. Because the task is stored, a request interrupted by a coordinator restart is sent again (not counted in requests), also in A. A request that timed out can still be executed later, so an 'incomplete' deletion may have left no rows. Main's 5th and last attempt comes about 30 s after the first, so its 30 s outage result is borderline. The main, A, B and C stacks ran concurrently on one machine, so p95 values are indicative only; the final stack ran alone, on another day, so its rows are not like-for-like with them. After the 60 s outage final completes later than C (p50 65.6 s against 62.5 s, 5.6 s against 2.6 s after recovery), consistent with its coordinator marking the target partial after 5 attempts and requeueing it on a 5 s health check (not isolated). No writes happen during these faults, so RQ2 says nothing about write guards. RQ1 and RQ2 were run before reset() began killing in-flight requests between trials; they recorded no harness errors.
 
 | fault | mode | trials | completed | incomplete | p50 total | p95 total | p50 after recovery | p95 after recovery | service requests/deletion | rows left after completion | rows left (incomplete) | collateral |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| outage_5s | main (as is) | 5 | 50/50 | 0 | 7.5 | 7.9 | 2.6 | 3.0 | 5.00 | 300 | 0 | 0 |
+| outage_5s | pre-integration 056393f | 5 | 50/50 | 0 | 7.5 | 7.9 | 2.6 | 3.0 | 5.00 | 300 | 0 | 0 |
 | outage_5s | A one-shot | 5 | 0/50 | 50 | - | - | - | - | 3.00 | 0 | 470 | 0 |
 | outage_5s | B retries | 5 | 50/50 | 0 | 7.5 | 7.9 | 2.6 | 3.1 | 5.00 | 0 | 0 | 0 |
 | outage_5s | C + guards | 5 | 50/50 | 0 | 7.9 | 8.0 | 3.0 | 3.1 | 5.00 | 0 | 0 | 0 |
-| outage_15s | main (as is) | 5 | 50/50 | 0 | 16.1 | 31.7 | 1.2 | 16.8 | 6.26 | 300 | 0 | 0 |
+| outage_5s | final 0b55d92 | 5 | 50/50 | 0 | 7.5 | 7.7 | 2.5 | 2.8 | 5.00 | 0 | 0 | 0 |
+| outage_15s | pre-integration 056393f | 5 | 50/50 | 0 | 16.1 | 31.7 | 1.2 | 16.8 | 6.26 | 300 | 0 | 0 |
 | outage_15s | A one-shot | 5 | 0/50 | 50 | - | - | - | - | 3.00 | 0 | 470 | 0 |
 | outage_15s | B retries | 5 | 50/50 | 0 | 16.2 | 32.1 | 1.2 | 17.2 | 6.32 | 0 | 0 | 0 |
 | outage_15s | C + guards | 5 | 50/50 | 0 | 16.2 | 31.6 | 1.3 | 16.7 | 6.20 | 0 | 0 | 0 |
-| outage_30s | main (as is) | 5 | 50/50 | 0 | 32.1 | 33.0 | 2.3 | 3.1 | 7.00 | 300 | 0 | 0 |
+| outage_15s | final 0b55d92 | 5 | 50/50 | 0 | 15.7 | 31.8 | 0.8 | 16.9 | 6.20 | 0 | 0 | 0 |
+| outage_30s | pre-integration 056393f | 5 | 50/50 | 0 | 32.1 | 33.0 | 2.3 | 3.1 | 7.00 | 300 | 0 | 0 |
 | outage_30s | A one-shot | 5 | 0/50 | 50 | - | - | - | - | 3.00 | 0 | 470 | 0 |
 | outage_30s | B retries | 5 | 50/50 | 0 | 32.3 | 32.5 | 2.4 | 2.6 | 7.00 | 0 | 0 | 0 |
 | outage_30s | C + guards | 5 | 50/50 | 0 | 32.1 | 32.6 | 2.2 | 2.8 | 7.00 | 0 | 0 | 0 |
-| outage_60s | main (as is) | 5 | 0/50 | 50 | - | - | - | - | 7.00 | 0 | 650 | 0 |
+| outage_30s | final 0b55d92 | 5 | 50/50 | 0 | 31.8 | 32.1 | 1.9 | 2.2 | 7.00 | 0 | 0 | 0 |
+| outage_60s | pre-integration 056393f | 5 | 0/50 | 50 | - | - | - | - | 7.00 | 0 | 650 | 0 |
 | outage_60s | A one-shot | 5 | 0/50 | 50 | - | - | - | - | 3.00 | 0 | 470 | 0 |
 | outage_60s | B retries | 5 | 50/50 | 0 | 62.6 | 63.0 | 2.6 | 3.2 | 8.00 | 0 | 0 | 0 |
 | outage_60s | C + guards | 5 | 50/50 | 0 | 62.5 | 63.1 | 2.6 | 3.2 | 8.00 | 0 | 0 | 0 |
-| timeout_15s | main (as is) | 5 | 50/50 | 0 | 15.8 | 19.5 | 0.7 | 4.3 | 3.26 | 300 | 0 | 0 |
+| outage_60s | final 0b55d92 | 5 | 50/50 | 0 | 65.6 | 66.3 | 5.6 | 6.4 | 8.00 | 0 | 0 | 0 |
+| timeout_15s | pre-integration 056393f | 5 | 50/50 | 0 | 15.8 | 19.5 | 0.7 | 4.3 | 3.26 | 300 | 0 | 0 |
 | timeout_15s | A one-shot | 5 | 40/50 | 10 | 15.5 | 16.4 | 0.4 | 1.3 | 3.00 | 0 | 0 | 0 |
 | timeout_15s | B retries | 5 | 50/50 | 0 | 15.5 | 16.0 | 0.5 | 0.8 | 3.20 | 0 | 0 | 0 |
 | timeout_15s | C + guards | 5 | 50/50 | 0 | 15.6 | 16.0 | 0.5 | 0.8 | 3.20 | 0 | 0 | 0 |
-| duplicates | main (as is) | 5 | 100/100 | 0 | 1.6 | 2.4 | 0.7 | 1.8 | 3.00 | 300 | 0 | 0 |
+| timeout_15s | final 0b55d92 | 5 | 50/50 | 0 | 15.5 | 15.9 | 0.5 | 0.8 | 3.20 | 0 | 0 | 0 |
+| duplicates | pre-integration 056393f | 5 | 100/100 | 0 | 1.6 | 2.4 | 0.7 | 1.8 | 3.00 | 300 | 0 | 0 |
 | duplicates | A one-shot | 5 | 100/100 | 0 | 1.3 | 2.0 | 0.5 | 1.3 | 3.00 | 0 | 0 | 0 |
 | duplicates | B retries | 5 | 100/100 | 0 | 1.5 | 2.1 | 0.7 | 1.5 | 3.00 | 0 | 0 | 0 |
 | duplicates | C + guards | 5 | 100/100 | 0 | 1.4 | 2.2 | 0.5 | 1.3 | 3.00 | 0 | 0 | 0 |
-| coordinator_restart | main (as is) | 5 | 50/50 | 0 | 8.3 | 8.7 | 1.2 | 1.6 | 3.00 | 300 | 0 | 0 |
+| duplicates | final 0b55d92 | 5 | 100/100 | 0 | 1.1 | 1.6 | 0.3 | 1.0 | 3.00 | 0 | 0 | 0 |
+| coordinator_restart | pre-integration 056393f | 5 | 50/50 | 0 | 8.3 | 8.7 | 1.2 | 1.6 | 3.00 | 300 | 0 | 0 |
 | coordinator_restart | A one-shot | 5 | 50/50 | 0 | 8.4 | 8.8 | 1.3 | 1.7 | 3.00 | 0 | 0 | 0 |
 | coordinator_restart | B retries | 5 | 50/50 | 0 | 8.3 | 8.7 | 1.2 | 1.6 | 3.00 | 0 | 0 | 0 |
 | coordinator_restart | C + guards | 5 | 50/50 | 0 | 8.3 | 8.6 | 1.2 | 1.6 | 3.00 | 0 | 0 | 0 |
-| crash_before_ack | main (as is) | 5 | 50/50 | 0 | 3.8 | 4.2 | 3.7 | 4.2 | 6.00 | 300 | 0 | 0 |
+| coordinator_restart | final 0b55d92 | 5 | 50/50 | 0 | 7.9 | 8.2 | 0.9 | 1.2 | 3.00 | 0 | 0 | 0 |
+| crash_before_ack | pre-integration 056393f | 5 | 50/50 | 0 | 3.8 | 4.2 | 3.7 | 4.2 | 6.00 | 300 | 0 | 0 |
 | crash_before_ack | A one-shot | 5 | 0/50 | 50 | - | - | - | - | 3.00 | 0 | 1350 | 0 |
 | crash_before_ack | B retries | 5 | 50/50 | 0 | 3.6 | 4.0 | 3.4 | 4.0 | 6.00 | 0 | 0 | 0 |
 | crash_before_ack | C + guards | 5 | 50/50 | 0 | 3.6 | 4.1 | 3.5 | 4.1 | 6.00 | 0 | 0 | 0 |
+| crash_before_ack | final 0b55d92 | 5 | 50/50 | 0 | 3.3 | 3.6 | 3.2 | 3.6 | 6.00 | 0 | 0 | 0 |
 
 ## RQ3 cost
 
@@ -264,16 +286,16 @@ End-to-end time is a burst of 20 deletions through one coordinator worker that p
 
 | users | records | mode | reps | direct delete ms (shop/delivery/marketing) | end-to-end median s | completed | service requests/deletion | metadata bytes/user before deletion |
 |---|---|---|---|---|---|---|---|---|
-| 1000 | 1 | main (as is) | 3 | 16.2 / 15.2 / 614.1 | 7.32 [4.82-7.86] | 60/60 | 3.00 [3.00-3.00] | 1343 |
+| 1000 | 1 | pre-integration 056393f | 3 | 16.2 / 15.2 / 614.1 | 7.32 [4.82-7.86] | 60/60 | 3.00 [3.00-3.00] | 1343 |
 | 1000 | 1 | B retries | 5 | 15.6 / 15.6 / 18.2 | 1.24 [0.93-1.55] | 100/100 | 3.00 [3.00-3.00] | 1343 |
 | 1000 | 1 | C + guards | 5 | 17.8 / 18.1 / 18.8 | 1.23 [0.98-2.05] | 100/100 | 3.00 [3.00-3.00] | 1343 |
-| 1000 | 5 | main (as is) | 3 | 19.6 / 19.1 / 724.6 | 6.71 [5.18-9.58] | 60/60 | 3.00 [3.00-3.00] | 4391 |
+| 1000 | 5 | pre-integration 056393f | 3 | 19.6 / 19.1 / 724.6 | 6.71 [5.18-9.58] | 60/60 | 3.00 [3.00-3.00] | 4391 |
 | 1000 | 5 | B retries | 5 | 24.9 / 22.2 / 23.9 | 1.82 [1.24-2.55] | 100/100 | 3.00 [3.00-3.00] | 4391 |
 | 1000 | 5 | C + guards | 5 | 23.6 / 24.8 / 25.1 | 1.55 [1.33-2.15] | 100/100 | 3.00 [3.00-3.00] | 4391 |
-| 10000 | 1 | main (as is) | 3 | 17.1 / 16.5 / 10119.7 | - | 0/60 | 5.10 [5.05-5.20] | 1075 |
+| 10000 | 1 | pre-integration 056393f | 3 | 17.1 / 16.5 / 10119.7 | - | 0/60 | 5.10 [5.05-5.20] | 1075 |
 | 10000 | 1 | B retries | 5 | 26.2 / 25.8 / 28.6 | 1.71 [1.56-2.13] | 100/100 | 3.00 [3.00-3.00] | 1075 |
 | 10000 | 1 | C + guards | 5 | 29.5 / 24.1 / 30.1 | 1.82 [1.19-2.35] | 100/100 | 3.00 [3.00-3.00] | 1075 |
-| 10000 | 5 | main (as is) | 1 | 52.6 / 48.9 / 23044.1 | - | 0/20 | 4.95 [4.95-4.95] | 3284 |
+| 10000 | 5 | pre-integration 056393f | 1 | 52.6 / 48.9 / 23044.1 | - | 0/20 | 4.95 [4.95-4.95] | 3284 |
 | 10000 | 5 | B retries | 5 | 83.4 / 68.9 / 86.2 | 3.20 [2.99-3.73] | 100/100 | 3.00 [3.00-3.00] | 3291 |
 | 10000 | 5 | C + guards | 5 | 79.6 / 72.5 / 94.2 | 3.41 [3.27-5.54] | 100/100 | 3.00 [3.00-3.00] | 3284 |
 
@@ -286,5 +308,45 @@ Not measured for C + guards: 10000 users x 5 records.
 | users | records | mode | rows with user data (verifier) | rows in other tables | tombstones | dedupe ids | coordinator records | empty tables | total compacted | total before deletion (all data) | total before vacuum |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1000 | 1 | C + guards | 0 | 0 | 344 (3 rows) | 295 (3 rows) | 532 (4 rows) | 180 | 1352 | 3039 | 4276 |
+| 1000 | 1 | final 0b55d92 | 0 | 0 | 344 (3 rows) | 295 (3 rows) | 532 (4 rows) | 180 | 1352 | 3039 | 4276 |
 | 1000 | 5 | C + guards | 0 | 0 | 344 (3 rows) | 1303 (15 rows) | 532 (4 rows) | 180 | 2359 | 11502 | 13001 |
+| 1000 | 5 | final 0b55d92 | 0 | 0 | 344 (3 rows) | 1303 (15 rows) | 532 (4 rows) | 180 | 2359 | 11502 | 12755 |
 | 10000 | 1 | C + guards | 0 | 0 | 258 (3 rows) | 256 (3 rows) | 490 (4 rows) | 18 | 1022 | 2562 | 3256 |
+| 10000 | 1 | final 0b55d92 | 0 | 0 | 258 (3 rows) | 256 (3 rows) | 490 (4 rows) | 18 | 1022 | 2562 | 3257 |
+| 10000 | 5 | final 0b55d92 | 0 | 0 | 258 (3 rows) | 1260 (15 rows) | 490 (4 rows) | 18 | 2026 | 11131 | 11829 |
+
+
+## Final application against mode C (paired run)
+
+Both modes were measured in alternating repetitions on one machine, in a throwaway clone, with the library versions in the final application's requirements files (so C here differs from the committed C runs above in those versions and in being re-measured). Differences are final minus C, per repetition and size, median over repetitions [min to max]. 0 request errors in the paired run.
+
+| operation | load | repetitions | p50 ms | p95 ms | throughput | repetitions with final slower |
+|---|---|---|---|---|---|---|
+| create_order | closed8 | 5 | +2.9 [+1.2 to +4.1] | +3.5 | -13% [-18 to -5] | 5/5 |
+| create_order | open100 | 5 | +0.3 [+0.1 to +0.5] | +1.1 | (fixed rate) | 5/5 |
+| create_order | open25 | 5 | +0.1 [-0.3 to +0.4] | +0.1 | (fixed rate) | 4/5 |
+| forward_delivery | closed8 | 5 | +2.7 [+2.4 to +3.0] | +3.3 | -12% [-13 to -11] | 5/5 |
+| forward_delivery | open100 | 5 | +0.4 [+0.0 to +0.6] | +1.0 | (fixed rate) | 5/5 |
+| forward_delivery | open25 | 5 | +0.1 [-0.4 to +0.5] | +0.2 | (fixed rate) | 3/5 |
+| forward_marketing | closed8 | 5 | +3.8 [+3.6 to +4.3] | +5.4 | -16% [-18 to -13] | 5/5 |
+| forward_marketing | open100 | 5 | +0.6 [-0.5 to +0.8] | +1.2 | (fixed rate) | 4/5 |
+| forward_marketing | open25 | 5 | +0.3 [-0.2 to +0.7] | +0.3 | (fixed rate) | 3/5 |
+| read_order | closed8 | 5 | +1.2 [-0.0 to +1.9] | +2.1 | -8% [-13 to -1] | 4/5 |
+| read_order | open100 | 5 | +0.1 [-0.8 to +0.2] | -0.0 | (fixed rate) | 3/5 |
+| read_order | open25 | 5 | -0.0 [-0.4 to +0.6] | -0.2 | (fixed rate) | 2/5 |
+| read_profile | closed8 | 5 | +1.0 [-0.2 to +1.5] | +1.3 | -7% [-10 to +2] | 4/5 |
+| read_profile | open100 | 5 | +0.2 [-0.8 to +0.3] | +0.1 | (fixed rate) | 3/5 |
+| read_profile | open25 | 5 | -0.1 [-0.3 to +0.2] | +0.1 | (fixed rate) | 2/5 |
+
+### Deletion cost (paired run)
+
+| users | records | mode | reps | direct delete ms (shop/delivery/marketing) | completed | end-to-end median s |
+|---|---|---|---|---|---|---|
+| 1000 | 1 | C + guards | 5 | 11.5 / 12.0 / 13.6 | 100/100 | 1.41 |
+| 1000 | 1 | final 0b55d92 | 5 | 11.6 / 11.5 / 14.1 | 100/100 | 1.26 |
+| 1000 | 5 | C + guards | 5 | 17.6 / 14.8 / 17.1 | 100/100 | 0.91 |
+| 1000 | 5 | final 0b55d92 | 5 | 18.3 / 15.3 / 17.9 | 100/100 | 0.94 |
+| 10000 | 1 | C + guards | 5 | 19.1 / 17.7 / 20.1 | 100/100 | 1.42 |
+| 10000 | 1 | final 0b55d92 | 5 | 19.0 / 16.3 / 18.7 | 100/100 | 1.38 |
+| 10000 | 5 | C + guards | 5 | 53.4 / 44.5 / 55.0 | 100/100 | 2.64 |
+| 10000 | 5 | final 0b55d92 | 5 | 56.6 / 46.2 / 56.4 | 100/100 | 2.39 |

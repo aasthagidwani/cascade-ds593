@@ -4,6 +4,7 @@
     python run.py <path-to-checkout>             PASS/FAIL check; exit 0 means both are fixed
     python run.py <path-to-checkout> d3          only D3 (or d4)
     python run.py <path-to-checkout> original    the two original audit probes (print only)
+    python run.py <path-to-checkout> shop        D1, D2 and shop-D4 checks (PASS/FAIL, about 3 minutes)
 
 It tests the checkout's current files, uncommitted edits included. It works on a temporary copy,
 so the checkout is not modified. Own Compose project, no host ports, synthetic data only.
@@ -25,9 +26,10 @@ def main():
     if not (repo / "eval" / "compose.yaml").exists() or not (repo / "services").is_dir():
         sys.exit(f"{repo} is not a Cascade checkout with eval/ and services/")
     args = sys.argv[2:]
-    if args not in ([], ["d3"], ["d4"], ["original"]):
+    if args not in ([], ["d3"], ["d4"], ["original"], ["shop"]):
         sys.exit(__doc__)
-    modules = [["audit_probe"], ["audit_probe2"]] if args == ["original"] else [["check", *args]]
+    modules = {"original": [["audit_probe"], ["audit_probe2"]], "shop": [["check_shop"]]}.get(
+        args[0] if args else "", [["check", *args]])
 
     work = pathlib.Path(tempfile.mkdtemp(prefix="cascade-repro-"))
     skip = shutil.ignore_patterns(".build", "results", "__pycache__")

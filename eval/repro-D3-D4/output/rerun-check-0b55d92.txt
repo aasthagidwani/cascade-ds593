@@ -1,0 +1,16 @@
+# python run.py <clean checkout of 0b55d92>   (exit code 0; only the PASS/FAIL lines are kept, the probes' progress lines and Docker output are omitted)
+PASS D3 direct shipment no merge: user 2's order -> 201; user 2 is now an owner of user 1's nothing
+PASS D3 direct shipment deletion: deletion completed=True; rows still holding user 1's data: 0 {}
+PASS D3 direct shipment user 2 keeps own copy: user 2's copy missing: none
+PASS D3 direct purchase no merge: user 2's order -> 201; user 2 is now an owner of user 1's nothing
+PASS D3 direct purchase deletion: deletion completed=True; rows still holding user 1's data: 0 {}
+PASS D3 direct purchase user 2 keeps own copy: user 2's copy missing: none
+PASS D3 reused order id no merge: user 2's order -> 201; user 2 is now an owner of user 1's nothing
+PASS D3 reused order id deletion: deletion completed=True; rows still holding user 1's data: 0 {}
+PASS D3 reused order id user 2 keeps own copy: user 2's copy missing: none
+PASS D4 delivery.shipments (original probe): both owners deleted, rows left in delivery.shipments: []
+PASS D4 marketing.purchases (original probe): both owners deleted, rows left in marketing.purchases: []
+PASS D4 delivery.shipments (held at commit): both owners deleted, rows left in delivery.shipments: []
+PASS D4 marketing.purchases (held at commit): both owners deleted, rows left in marketing.purchases: []
+PASS D4 marketing.delivery_events (held at commit): both owners deleted, rows left in marketing.delivery_events: []
+all checks passed

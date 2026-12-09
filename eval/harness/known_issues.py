@@ -1,6 +1,7 @@
 """Reproduce the two application issues named in README.md.   python -m harness.known_issues
 
-Neither is part of the RQ results. Both empty the stack first.
+Neither is part of the RQ results. Both empty the stack first. They reproduce the measured version (mode
+C); on the final application the first is expected to fail at order creation (404, the D1 fix).
 """
 from concurrent.futures import ThreadPoolExecutor
 
