@@ -38,7 +38,11 @@ faults: `harness.rq1 1 quiet late_api_write`, `harness.rq2 1 outage_60s`.
 
 ## What was measured
 
-All committed results use the application at `056393f` (`main`, 2026-11-16).
+Results for the modes main, A, B and C use the application at `056393f` (2026-11-16) and were measured in
+November (`rq1_*`, `rq2_*`, `rq3_*`, `rq3del_*`, `rq3tomb_C`). Mode `final` is the integrated application at
+`0b55d92` (`main` after PRs 1-8, 2026-12-09), measured on 2026-12-09: `rq1_final.json`, `rq2_final.json`,
+`rq3tomb_final.json` and the paired cost run in `results/paired/`. `results/FINAL_REF` names the commit that
+`rq1_final` and `rq2_final` were measured on. The November files were not rerun or overwritten.
 
 | Mode | Application | Retry limit | Write guards |
 |---|---|---|---|
@@ -46,7 +50,7 @@ All committed results use the application at `056393f` (`main`, 2026-11-16).
 | A | + reference patch | 1 (one-shot) | off |
 | B | + reference patch | unlimited, backoff capped at 30 s | off |
 | C | + reference patch | unlimited, backoff capped at 30 s | on |
-| final | any later commit, unmodified, with its own coordinator worker | the application's | on |
+| final | `0b55d92`, unmodified, with its own coordinator worker | 5, then `partial`, requeued when healthy | on |
 
 `overlay/cascade.patch` holds the cleanup coverage (A, B, C alike) and the write guards (C only).
 It is an **evaluation reference implementation**. Report A/B/C results as such; they are not
@@ -60,19 +64,20 @@ Differences from a plain deployment, in all modes: each service runs under `runt
 Hardware: one laptop, Intel Core Ultra 9 285H, 31 GiB RAM, Windows 11 Home; Docker Desktop (engine
 29.9.3) with 16 CPUs and 15 GiB; load generator, services and databases all on that machine.
 
-## Validating the final application
+## Final application
 
-The team integrated the reference patch on branch `khush-final`. At commit `7537357` the shop,
-delivery and marketing `main.py` files are byte-identical to `056393f` + patch, and schemas and
-relays are unchanged. What differs from mode C is the coordinator: 5 attempts, then `partial`, then
-automatic requeue once the service is healthy (mode C retries without limit).
+The team integrated the reference patch on `khush-final`; at `7537357` the shop, delivery and marketing
+`main.py` files were byte-identical to `056393f` + patch. Since then `main` also has the startup catch-up and
+readiness gate (`pasta`), the D1 fix (unknown co-owners answer 404), the D3 fix (ingest collision check, 409),
+the D4 fix (row locks on shared records in delivery and marketing), and pinned dependency versions. The
+coordinator differs from mode C: 5 attempts, then `partial`, then automatic requeue once the service is
+healthy (C retries without limit).
 
-Once the final application is merged:
+To measure another commit:
 
 ```powershell
-git fetch origin
-git diff 056393f origin/main --stat -- services compose.yaml   # what changed since the measurements
-.\eval\prepare.ps1 -Final origin/main
+git diff 056393f <ref> --stat -- services compose.yaml        # what changed since the November measurements
+.\eval\prepare.ps1 -Final <ref>
 .\eval\run.ps1 final up
 .\eval\run.ps1 final exec pytest -q -p no:cacheprovider tests
 .\eval\run.ps1 final exec python -m harness.rq1 5
@@ -81,30 +86,61 @@ git diff 056393f origin/main --stat -- services compose.yaml   # what changed si
 .\eval\run.ps1 final down
 ```
 
-`final` results are written next to the others as `rq1_final.json` / `rq2_final.json`, with the
-measured commit in `results/FINAL_REF`. Compare them with mode C. Notes in `SUMMARY.md` about how
-and when the runs were made refer to the main, A, B and C runs only. `FINAL_REF` records the last
-`prepare`, so after preparing another commit run `down`, then `up` (which also recreates the
-databases), and repeat both experiments.
+`rq1_final.json` / `rq2_final.json` are written next to the others and `results/FINAL_REF` records the last
+`prepare`. After preparing another commit run `down`, then `up` (which also recreates the databases).
 
-Rerun request cost (`rq3`) only if the request or delete path of a service changed; to compare
-fairly, run `final` and C alternately on an otherwise idle machine. Branch `pasta` at `64685d7`
-does change it (a readiness check on every request, startup catch-up of missed deletions, relays
-that wait for readiness), so if that lands, rerun `rq3` as well as `rq1` and `rq2`.
+**Request and deletion cost of the final application** (`results/paired/`). Compare `final` with C only in a
+paired run, because the November C files were measured under other conditions and library versions. In a
+**throwaway clone** (the commands below overwrite `rq3_C_*.json` and `rq3del_C_*.json` in the clone's `results/`;
+do not run them in this checkout), after `prepare.ps1 -Final <ref>` copy the final application's four
+`requirements.txt` files over those in `eval/.build/cascade/services/*/` so both modes use the same library
+versions, then for repetitions 0-4, alternating which mode goes first:
 
-The storage table has no run for 10000 users with 5 records: that run was stopped before it
-finished. `harness.storage` measures all four sizes from the start and overwrites
-`results/rq3tomb_C.json`; the fourth size is by far the slowest and its duration is not known.
+```powershell
+.\eval\run.ps1 <final|C> up
+.\eval\run.ps1 <final|C> exec python -m harness.rq3 <n>
+.\eval\run.ps1 <final|C> exec python -m harness.rq3 <n> --deletions-only
+.\eval\run.ps1 <final|C> down
+```
+
+`results/paired/` and `rq3tomb_final.json` were produced in a throwaway clone prepared from `0b55d92`, with both modes on the
+final application's pinned library versions, alternating modes within each repetition (the JSON files do not record this).
+`results/paired-unmatched-versions/` holds an earlier paired run in which C was built with uvicorn 0.55.0 and
+final with 0.56.0 (the pins in `main`). It is kept as raw data only; its differences are similar to the matched
+run's, so the library versions do not explain the cost. `rq2_final.json` was measured with no other
+experiment running; `rq1_final.json` overlapped the start of the D3/D4 reproduction (correctness only).
+
+Copy the `rq3_final_*`, `rq3_C_*`, `rq3del_final_*` and `rq3del_C_*` files into `results/paired/`;
+`harness.report` adds a "Final application against mode C" section from them. `harness.storage` measures all
+four sizes (about 50 minutes for `final` on the test machine) and writes `rq3tomb_final.json`.
 
 ## Limitations
 
-- Shared records, authentication and a Redis cache are not covered.
+- Authentication and a Redis cache are not built, so they are not covered. Shared records (several owners) are
+  covered by the D3/D4 reproduction package and by `harness.known_issues`, not by RQ1-RQ3 workloads, which use
+  single-owner records.
 - Cleanup is judged on live tables and application queues, not backups or database logs.
 - One machine; no network partitions; databases are never crashed.
-- Application issues found by the evaluation, present in mode C and at `7537357`
-  (`harness.known_issues` reproduces both):
-  - Deleting a user returns 500 on every attempt if they are the primary owner of a shop order and
-    the co-owner with the lowest id among the others has no user row.
-  - Marketing `recompute_profile` loses concurrent updates: after concurrent purchases for one user,
-    `purchase_count` can be far below the number accepted, with no deletion involved. This is the
-    likely cause of the profile-drift trials in B and C.
+- RQ1 and RQ2 for `final` ran on the evaluation stack, not on the team's `compose.yaml` (10 relay processes per
+  relay instead of one, a process supervisor for fault injection).
+- `harness.known_issues` reproduces two issues present in mode C and at `7537357`: deletion returned 500 forever
+  for a primary owner whose lowest-id co-owner had no user row, and marketing `recompute_profile` lost
+  concurrent updates. The first is fixed in `0b55d92` (D1: such orders are rejected with 404 at creation); the
+  second was fixed by a per-user profile lock. This script was not rerun against `final`.
+
+## Proposal items not built, and deviations
+
+- Not built: the Redis cache of per-user results in marketing, reading and filling it under the user-state lock,
+  and acknowledging a deletion only after the cache is clean (so the verifier has no cache to check);
+  authentication and authorization (assumed); expiration (a stretch goal). Lineage covers received copies only,
+  not derived profiles or direct API writes.
+- Shared records were built although the proposal put them out of scope; they are tested by scripts and the
+  reproduction package, not by the RQ workloads.
+- RQ1-RQ3 compare the pre-integration application with a reference patch (A, B, C), because the guards did not
+  exist in `main` when measured; they are not measurements of the released system. The released system is
+  measured as `final`. No K9db-style baseline was built; the proposal asks for A/B/C only.
+- The request cost is not isolated: `final` is 1-4 ms slower per request at saturation and 7-16%
+  lower in throughput than C (`results/SUMMARY.md`, paired run), including on reads, which no guard touches.
+  The cause is not isolated; the readiness gate that runs on every request (`@app.middleware("http")` in each
+  service) is the likely one.
+- Storage left after deletion was measured for all four sizes for `final`; mode C lacks 10000 users x 5 records.

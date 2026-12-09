@@ -2,7 +2,7 @@
 
 From the repo root, on the branch to test:
     docker compose up -d --build
-    python repro_profile_drift.py
+    python scripts/repro_profile_drift.py
 
 Exit code 1 = drift reproduced, 0 = every profile matched purchase_owners.
 """

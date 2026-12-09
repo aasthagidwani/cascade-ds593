@@ -1,0 +1,9 @@
+# python run.py <checkout of 0b55d92> shop   (exit code 0; only PASS/FAIL and the probe's progress lines are kept)
+PASS D1 unknown co-owner rejected at creation: POST /orders -> 404; rows stored {'orders': 0, 'outbox': 0}
+PASS D1 legacy order with a missing co-owner is deletable: deletion completed=True; shop rows left {'orders': 0, 'owners': 0}; targets [('shop', 'completed', 1), ('delivery', 'completed', 1), ('marketing', 'completed', 1)]
+PASS D2 restarted shop serves unrelated requests: first unrelated POST /users -> 201 after 26 s
+PASS D2 pending deletion completes after the restart: deletion completed=True; shop orders left 0
+order: 201
+timed out waiting for both deletes paused (one deletion waits for the other or failed: see the answers)
+PASS shop D4 order removed once both owners are deleted (retry allowed): overlap seen; first answers {1: 200, 2: 500}; retry answers {1: 200, 2: 200}; shop rows left {'orders': 0, 'owners': 0}
+all checks passed
