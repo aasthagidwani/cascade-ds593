@@ -1,6 +1,6 @@
 # Cascade Design Notes
 
-This file records the design decisions behind Cascade. It describes what is built and tested on this branch.
+This file records the design decisions behind Cascade. It describes the application on `main`.
 
 ## Services and data
 

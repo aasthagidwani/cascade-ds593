@@ -42,11 +42,11 @@ The evaluation in [eval/](eval/) has a workload generator, a verifier that reads
 2. What happens when services fail (outages, timeouts, duplicates, crashes)?
 3. What does it cost in throughput, latency and storage?
 
-The results compare the application at `056393f` with three versions of an evaluation reference patch: one-shot deletion (A), unlimited retries (B), and retries with write guards (C). They also cover the final application (`final`, commit `0b55d92`, unmodified): 120 of 120 deletions in the correctness scenarios and 450 of 450 under faults, with no rows left behind. At saturation it handles 7 to 16 percent fewer requests per second than C and answers 1 to 4 ms slower at the median; at 25 to 100 requests per second the difference is under 1 ms. These numbers describe the measured commits. The code was cleaned up after `0b55d92` with no intended behavior change; the cleaned-up version passes the regression suite, the D3/D4 checks and one seed each of the correctness and fault experiments, but its performance was not measured again. [eval/README.md](eval/README.md) explains the modes and lists what the evaluation does not cover. Results are in [eval/results/SUMMARY.md](eval/results/SUMMARY.md).
+The results compare the application at `056393f` with three versions of an evaluation reference patch: one-shot deletion (A), unlimited retries (B), and retries with write guards (C). They also cover the final application (`final`, commit `0b55d92`, unmodified): 120 of 120 deletions in the correctness scenarios and 450 of 450 under faults, with no rows left behind. At saturation it handles 7 to 16 percent fewer requests per second than C and answers 1 to 4 ms slower at the median; at 25 to 100 requests per second the difference is under 1 ms. These numbers describe the measured commits. The refactored application commit (`44a4251`, `main` after PR 10; the submission is identified by a Git tag) is a behavior-preserving cleanup of `0b55d92`. Checks recorded before it was merged (not re-run for this documentation): the regression suite (`eval/results/regression_suite_cleanup.txt`), the D3/D4 checks and one seed each of the correctness and fault experiments. Its performance was not measured again. [eval/README.md](eval/README.md) explains the modes and lists what the evaluation does not cover. Results are in [eval/results/SUMMARY.md](eval/results/SUMMARY.md).
 
 ## Stack
 
-Python 3.12, FastAPI, psycopg, httpx, PostgreSQL 16, Docker Compose, pytest. Synthetic data only. The service images install pinned versions (`services/*/requirements.txt`): fastapi 0.165.2, uvicorn 0.56.0, psycopg 3.3.9, httpx 0.29.0. The final-application results (rq1, rq2, storage, paired cost run) used these versions; the November results at `056393f` (main, A, B, C) were built from unpinned requirements.
+Python 3.12, FastAPI, psycopg, httpx, PostgreSQL 16, Docker Compose, pytest. Synthetic data only. The service images install pinned versions (`services/*/requirements.txt`): fastapi 0.165.2, uvicorn 0.56.0, psycopg 3.3.9, httpx 0.29.0. The final-application results (rq1, rq2, storage, paired cost run) used these versions; the November results at `056393f` (main, A, B, C) were built from unpinned requirements. The evaluation runner and the archived prototype pin their own versions (`eval/runner/requirements.txt`, `archive/write-guard-prototype/tests/requirements.txt`).
 
 ## Scope
 
@@ -55,6 +55,8 @@ Python 3.12, FastAPI, psycopg, httpx, PostgreSQL 16, Docker Compose, pytest. Syn
 **Out of scope:** backups, database logs, forensic erasure, caches, services that don't cooperate. A service's acknowledgment is a status report, not proof of erasure.
 
 ## Repo layout
+
+Three parts: the **application** (`services/`, `compose.yaml`, regression tests in `scripts/`), the **evaluation framework** (`eval/`) and **archived research code** (`archive/`).
 
 ```
 services/       shop, delivery, marketing, coordinator: code, schema and Dockerfile each
@@ -93,7 +95,7 @@ From the repo root:
 COMPOSE_PROJECT_NAME=cascade-guard-test-local ./scripts/run_all.sh
 ```
 
-The suite deletes its stack's volumes, so it refuses to run unless the project name starts with `cascade-guard-test-`. That keeps it away from your normal stack. It needs bash, curl and python3 on the host. `.gitattributes` checks the shell scripts out with LF line endings, so on Windows it also runs from Git Bash. The output of a passing run at `0b55d92` (151 PASS lines) is in `eval/results/regression_suite_0b55d92.txt`.
+The suite deletes its stack's volumes, so it refuses to run unless the project name starts with `cascade-guard-test-`. That keeps it away from your normal stack. It needs bash, curl and python3 on the host. `.gitattributes` checks the shell scripts out with LF line endings, so on Windows it also runs from Git Bash. Recorded passing runs (151 PASS lines each, not re-run for the documentation pass) are in `eval/results/regression_suite_0b55d92.txt` (measured commit) and `eval/results/regression_suite_cleanup.txt` (cleanup, before merge).
 
 It starts the stack from a clean slate and runs these in order. Each check prints `PASS` or `FAIL`, and the suite stops at the first failure.
 
@@ -119,7 +121,7 @@ python3 eval/repro-D3-D4/run.py .        # add d3 or d4 to run one of them
 python3 eval/repro-D3-D4/run.py . shop   # D1, D2 and the shop variant of D4
 ```
 
-All 14 D3 and D4 checks pass at `0b55d92`. See [eval/repro-D3-D4/README.md](eval/repro-D3-D4/README.md).
+All 14 D3 and D4 checks pass at `0b55d92`, and, as recorded in `eval/README.md`, on the cleanup before it was merged. See [eval/repro-D3-D4/README.md](eval/repro-D3-D4/README.md).
 
 The archived prototype has its own tests; see [archive/write-guard-prototype/README.md](archive/write-guard-prototype/README.md). For the experiments, see [eval/README.md](eval/README.md).
 
@@ -143,6 +145,7 @@ The archived prototype has its own tests; see [archive/write-guard-prototype/REA
 | Evaluation framework | Rohan | built |
 | Experiments | Rohan | run at `056393f` (main, A, B, C) and at `0b55d92` (final); results committed |
 | Write guard prototype (`archive/write-guard-prototype/`, superseded) | Rohan | built, tested |
+| Final cleanup (dead code, list queries, relay retry helper, shared shell test helpers, archive reorganization) | Rohan | done; checks recorded in `eval/README.md` |
 | Finding the profile race, D1, D3 and D4 | Rohan | done |
 
 ## Known limitations
@@ -151,7 +154,8 @@ The archived prototype has its own tests; see [archive/write-guard-prototype/REA
 - Shared (multi-owner) records were built although the proposal put them out of scope. They are tested by scripts and the D3/D4 checks, not by the evaluation workloads.
 - A message that names a deleted owner is rejected for every owner, so a surviving co-owner does not get the copy (D5).
 - A service that starts while the coordinator is unreachable answers 503 until the coordinator answers (D6).
-- The final application is slower than the reference patch under load (see Evaluation).
+- The final application is slower than the reference patch under load (see Evaluation). The refactored version (`44a4251`) was not benchmarked.
+- No K9db-style baseline was built; the experiments compare A, B and C (see [eval/README.md](eval/README.md)).
 - [docs/DESIGN.md](docs/DESIGN.md) and [eval/README.md](eval/README.md) list the rest.
 
 ## Related work

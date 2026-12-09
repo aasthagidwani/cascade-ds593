@@ -28,8 +28,8 @@ Each service database gets its own `user_lifecycle` table: `schema.apply(conn, "
    message meets a tombstone instead of recreating the user.
 3. Deleted is permanent. Rows are never removed, user ids are never reused. A trigger rejects
    DELETE, TRUNCATE, renumbering, and any UPDATE of a deleted row.
-4. The table holds no personal data (id, status, timestamps, operation id); the deletion
-   verifier allowlists it.
+4. The table holds no personal data (id, status, timestamps, operation id); a deletion
+   verifier can allowlist it (`eval/harness/verifier.py` allowlists the services' `user_state` instead).
 5. READ COMMITTED only (see the box above). Use a non-autocommit connection and keep the
    transaction open through your writes: locks end with it, and autocommit releases them at once.
 
