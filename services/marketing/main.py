@@ -557,8 +557,18 @@ def delete_user(user_id: int):
         with connection.cursor() as cursor:
             if GUARDS:
                 lock_for_delete(cursor, user_id)
+            # Lock shared purchases before making ownership decisions.
+            # Hold the parent-row locks until commit, in a consistent ID order.
             cursor.execute(
-                "SELECT purchase_id FROM purchase_owners WHERE user_id = %s ORDER BY purchase_id",
+                """
+                SELECT p.purchase_id
+                FROM purchases p
+                JOIN purchase_owners po
+                  ON po.purchase_id = p.purchase_id
+                WHERE po.user_id = %s
+                ORDER BY p.purchase_id
+                FOR UPDATE OF p
+                """,
                 (user_id,),
             )
             owned_purchases = [row[0] for row in cursor.fetchall()]
@@ -623,8 +633,18 @@ def delete_user(user_id: int):
                     (deleted_purchases,),
                 )
 
+            # Lock shared delivery events before making ownership decisions.
+            # Hold the parent-row locks until commit, in a consistent ID order.
             cursor.execute(
-                "SELECT event_id FROM delivery_event_owners WHERE user_id = %s ORDER BY event_id",
+                """
+                SELECT e.event_id
+                FROM delivery_events e
+                JOIN delivery_event_owners deo
+                  ON deo.event_id = e.event_id
+                WHERE deo.user_id = %s
+                ORDER BY e.event_id
+                FOR UPDATE OF e
+                """,
                 (user_id,),
             )
             owned_events = [row[0] for row in cursor.fetchall()]

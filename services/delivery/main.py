@@ -426,8 +426,18 @@ def delete_user(user_id: int):
         with connection.cursor() as cursor:
             if GUARDS:
                 lock_for_delete(cursor, user_id)
+            # Lock shared shipments before making ownership decisions.
+            # Hold the parent-row locks until commit, in a consistent ID order.
             cursor.execute(
-                "SELECT shipment_id FROM shipment_owners WHERE user_id = %s ORDER BY shipment_id",
+                """
+                SELECT s.shipment_id
+                FROM shipments s
+                JOIN shipment_owners so
+                  ON so.shipment_id = s.shipment_id
+                WHERE so.user_id = %s
+                ORDER BY s.shipment_id
+                FOR UPDATE OF s
+                """,
                 (user_id,),
             )
             owned_shipments = [row[0] for row in cursor.fetchall()]
