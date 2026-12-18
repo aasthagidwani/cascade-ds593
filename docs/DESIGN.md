@@ -2,6 +2,28 @@
 
 This file records the design decisions behind Cascade. It describes the application on `main`.
 
+## Overview
+
+```
+  client ── DELETE /users/{id} ──► coordinator + worker
+                                        │  DELETE /users/{id} to each service
+   ┌────────────────────────────────────┼───────────────┐
+   ▼                      ▼                             ▼
+  shop ──shop-relay──► delivery ──delivery-relay──► marketing
+   │                                                    ▲
+   └────────────────────shop-relay──────────────────────┘
+```
+
+Shop sends each order to delivery and to marketing. Delivery sends each new shipment on to marketing. The coordinator sends deletions to all three. Each box has its own PostgreSQL database.
+
+## Assumptions
+
+- The services cooperate: each one runs the deletion it is asked to run and reports honestly.
+- The coordinator is trusted. No request is authenticated or authorized.
+- All processes run on one Docker host and reach each other by service name.
+- Every transaction runs at PostgreSQL's default isolation level, READ COMMITTED. The write guards depend on it.
+- Callers choose user and record ids.
+
 ## Services and data
 
 Each service has its own PostgreSQL database. Schemas are in `services/<name>/schema.sql`.
@@ -38,6 +60,8 @@ Marketing has no outbox and sends nothing.
 
 **Outbox.** When shop creates an order, the same transaction writes two outbox rows. One is a `shipment_created` message for delivery. The other is a `purchase_created` message for marketing. Both carry the order id as the record id, plus all owners. When delivery stores a new shipment, the same transaction writes a `shipment_created` message for marketing.
 
+**Why an outbox.** The data and the message about it commit in one transaction. A crash cannot lose the message for a stored order, and a rolled-back order sends nothing. Because the message waits in a table, a receiver that is down gets it later (`scripts/test_offline.sh`).
+
 **Relays.** `shop-relay` and `delivery-relay` each pick one pending row at a time (`FOR UPDATE SKIP LOCKED`), post it to the receiver's `/ingest` with the message id in `X-Msg-Id`, and mark it `sent` on a 2xx answer. Any other answer, or no answer, is retried after `min(30, 2^attempts)` seconds. The relays never give up on a message. A message waiting for a retry does not block the others. Sent rows stay in the outbox until a deletion removes the user from them.
 
 **Dedupe.** `/ingest` stores the message id in `processed_messages` in the same transaction as the data. A repeated id is answered `200 {"status":"duplicate"}` and changes nothing.
@@ -63,13 +87,14 @@ Shop, delivery and marketing each have `DELETE /users/{user_id}`. Each runs in o
 5. Marks the user `deleted` in `user_state`.
 
 **Delivery**
-1. For each shipment the user owns, the shipment passes to the other owner with the lowest id.
-2. Removes the user's `shipment_owners` rows and deletes shipments left with no owner, with their lineage rows.
-3. Removes the user from outbox rows, as in shop.
-4. Marks the user `deleted`.
+1. Locks the shipments the user owns (`SELECT ... ORDER BY shipment_id FOR UPDATE`), so a second deletion of a co-owner waits for this one (the D4 fix).
+2. For each shipment the user owns, the shipment passes to the other owner with the lowest id.
+3. Removes the user's `shipment_owners` rows and deletes shipments left with no owner, with their lineage rows.
+4. Removes the user from outbox rows, as in shop.
+5. Marks the user `deleted`.
 
 **Marketing**
-1. Does the same as delivery for `purchases` and for `delivery_events`, including their lineage rows.
+1. Does the same as delivery, including the locks, for `purchases` and for `delivery_events` and their lineage rows.
 2. Deletes the user's profile.
 3. Marks the user `deleted`.
 4. Recomputes the profiles of the user's co-owners on shared purchases. A co-owner whose own deletion holds their lock is skipped, so this step never waits and cannot recreate that co-owner's profile.
@@ -84,6 +109,8 @@ Some records belong to more than one user, for example a household order.
 - A record is deleted only when its last owner is deleted.
 - If the deleted user was the primary `user_id` of a record that is kept, the record passes to the remaining owner with the lowest id.
 
+**Why the lowest id.** The rule needs no communication: shop, delivery and marketing each pick the same new primary owner on their own. Shop adds one condition, the owner must be a shop user, because `orders.user_id` must name one.
+
 **Unknown co-owners.** Shop's `POST /orders` answers 404 if any co-owner has no shop `users` row, and stores nothing. The check runs after the write guard. A deleted co-owner is still answered 410. Delivery's `POST /shipments` and marketing's `POST /purchases` do not check co-owners.
 
 **Shared fields.** A kept record keeps all its fields. A shared shipment keeps its address for the remaining owner. We treat a shared record's fields as belonging to all of its owners.
@@ -97,13 +124,15 @@ The guards are on when `CASCADE_GUARDS=1`, which `compose.yaml` sets for all thr
 - **Writers** (`POST /users`, `POST /orders`, `POST /shipments`, `POST /purchases`, `/ingest`) share-lock the `user_state` rows of every owner of the record, in ascending id order, until commit. If any owner is deleted, the APIs answer 410. `/ingest` answers `200 {"status":"rejected"}` and records the message id, so the relay stops sending it.
 - **Deletions** take an exclusive lock on the user's `user_state` row first. A deletion waits for writes that hold the share lock. A write that starts after the deletion waits, then sees the tombstone and is refused.
 
+**Why row locks and READ COMMITTED.** The locks cover only the users a request touches, and writers share them, so writes for the same user do not block each other. SERIALIZABLE would instead make every endpoint catch serialization failures and retry. REPEATABLE READ or SERIALIZABLE would also break the guard: a deletion's snapshot would be taken before it waits for the lock, so its DELETEs would miss rows a writer committed in the meantime. At READ COMMITTED each statement after the lock sees those rows.
+
 ## Coordinator
 
 `DELETE /users/{user_id}` creates a deletion task with one target per service and returns an operation id. `GET /deletions/{operation_id}` shows each service's status, attempts and last error. The overall status is `completed` when every service is completed, `partial` when any is partial, and `pending` otherwise. Calling it twice for the same user creates two separate operations.
 
 **Retries.** The worker (`coordinator-worker`) picks one pending target at a time (`FOR UPDATE SKIP LOCKED`). It calls the service's `DELETE /users/{id}` with a 5 second timeout. On success the target is `completed`. On failure it is retried after `min(2^attempts, 30)` seconds.
 
-**Partial.** After 5 failed attempts the target becomes `partial` and the worker stops calling that service for it.
+**Partial.** After 5 failed attempts the target becomes `partial` and the worker stops calling that service for it. With the delays above, the fifth attempt comes about 30 seconds after the first. A long outage then shows up as `partial` instead of a deletion that looks pending forever, and health checks decide when to try again.
 
 **Automatic recovery.** Every 5 seconds the worker checks `/health` on each service that has partial targets. If the service answers 200, its partial targets go back to `pending` and are retried. `POST /services/{name}/recovered` does the same requeue on request. Nothing in this repo calls it.
 
@@ -119,7 +148,7 @@ Before each send, `shop-relay` and `delivery-relay` check their own service's `/
 
 ## Marketing profile lock
 
-A profile is derived from the user's purchases. Every recompute first takes a transaction-scoped advisory lock per user: `pg_advisory_xact_lock(PROF, user_id)`, in ascending id order, after the write guard locks. A second writer for the same user waits until the first commits, then counts its purchase too. The lock is taken in all three places that recompute profiles: `POST /purchases`, `/ingest` for `purchase_created`, and `DELETE /users/{id}` for co-owners.
+A profile is derived from the user's purchases. Every recompute first takes a transaction-scoped advisory lock per user: `pg_advisory_xact_lock(PROF, user_id)`, in ascending id order. `PROF` is a fixed number (`0x50524F46`, the letters "PROF") that keeps these locks apart from any other advisory lock. The locks are taken after the write guard locks. A second writer for the same user waits until the first commits, then counts its purchase too. The lock is taken in all three places that recompute profiles: `POST /purchases`, `/ingest` for `purchase_created`, and `DELETE /users/{id}` for co-owners.
 
 ## Fixes
 

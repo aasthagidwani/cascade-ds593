@@ -5,7 +5,7 @@ Reproduced on `main` at `6d64fac5305cc82e74887026ad4e93f07a8c7b88`. Synthetic da
 ## Run
 
 Needs Docker running, Python 3, and a checkout that has `eval/` and `services/`. Run from this folder
-(tested on Windows only; use `python3` if that is your command):
+(tested on Windows and macOS; use `python3` if that is your command):
 
 ```
 python run.py <path-to-your-checkout>

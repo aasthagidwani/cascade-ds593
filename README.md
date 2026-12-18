@@ -17,7 +17,7 @@ Cascade is a small system that makes account deletion stick across three service
 
 We are asking: **how reliably can we delete a user's data across cooperating services, and what does that reliability cost in performance?**
 
-We are not building a new distributed protocol or claiming legal compliance. We are testing how well existing techniques work together when things fail.
+We did not build a new distributed protocol, and we do not claim legal compliance. We tested how well existing techniques work together when things fail.
 
 ## How it works
 
@@ -42,11 +42,15 @@ The evaluation in [eval/](eval/) has a workload generator, a verifier that reads
 2. What happens when services fail (outages, timeouts, duplicates, crashes)?
 3. What does it cost in throughput, latency and storage?
 
-The results compare the application at `056393f` with three versions of an evaluation reference patch: one-shot deletion (A), unlimited retries (B), and retries with write guards (C). They also cover the final application (`final`, commit `0b55d92`, unmodified): 120 of 120 deletions in the correctness scenarios and 450 of 450 under faults, with no rows left behind. At saturation it handles 7 to 16 percent fewer requests per second than C and answers 1 to 4 ms slower at the median; at 25 to 100 requests per second the difference is under 1 ms. These numbers describe the measured commits. The refactored application commit (`44a4251`, `main` after PR 10; the submission is identified by a Git tag) is a behavior-preserving cleanup of `0b55d92`. Checks recorded before it was merged (not re-run for this documentation): the regression suite (`eval/results/regression_suite_cleanup.txt`), the D3/D4 checks and one seed each of the correctness and fault experiments. Its performance was not measured again. [eval/README.md](eval/README.md) explains the modes and lists what the evaluation does not cover. Results are in [eval/results/SUMMARY.md](eval/results/SUMMARY.md).
+The results compare the application at `056393f` with three versions of an evaluation reference patch: one-shot deletion (A), unlimited retries (B), and retries with write guards (C). They also measure the final application (`final`, commit `0b55d92`): 120 of 120 deletions completed in the correctness scenarios and 450 of 450 under faults, with no rows left behind. At saturation it handles 7 to 16 percent fewer requests per second than C and is 1 to 4 ms slower at the median. At 25 to 100 requests per second the difference is under 1 ms.
+
+After the measurements, commit `44a4251` cleaned up the services without changing their behavior. Its correctness was checked again, but its performance was not measured again. [eval/README.md](eval/README.md) explains the modes, what was checked on which commit, and what the evaluation does not cover. Results are in [eval/results/SUMMARY.md](eval/results/SUMMARY.md).
 
 ## Stack
 
-Python 3.12, FastAPI, psycopg, httpx, PostgreSQL 16, Docker Compose, pytest. Synthetic data only. The service images install pinned versions (`services/*/requirements.txt`): fastapi 0.165.2, uvicorn 0.56.0, psycopg 3.3.9, httpx 0.29.0. The final-application results (rq1, rq2, storage, paired cost run) used these versions; the November results at `056393f` (main, A, B, C) were built from unpinned requirements. The evaluation runner and the archived prototype pin their own versions (`eval/runner/requirements.txt`, `archive/write-guard-prototype/tests/requirements.txt`).
+Python 3.12, FastAPI, psycopg, httpx, PostgreSQL 16, Docker Compose, pytest. Synthetic data only.
+
+The service images install pinned versions from `services/*/requirements.txt`: fastapi 0.165.2, uvicorn 0.56.0, psycopg 3.3.9, httpx 0.29.0. The final-application results used these versions. The November results (modes main, A, B, C) were built before the versions were pinned. The base images `python:3.12-slim` and `postgres:16` are tags, not digests, so a later rebuild can pull newer patch releases.
 
 ## Scope
 
@@ -69,14 +73,14 @@ compose.yaml    the full stack
 
 ## Running it
 
-Requires Docker. From the repo root:
+Requires Docker with Compose v2, and ports 8000 to 8003 free on 127.0.0.1. From the repo root:
 
 ```bash
 docker compose up -d --build
 docker compose down -v      # stop and remove the data
 ```
 
-Ports are bound to 127.0.0.1.
+The services answer 503 for a few seconds after start while they catch up with the coordinator. Wait until `curl -s 127.0.0.1:8000/health` returns `"status":"running"`.
 
 | Service | Port | Main endpoints |
 |---|---|---|
@@ -87,6 +91,26 @@ Ports are bound to 127.0.0.1.
 
 Every service also has `GET /health`. Shop, delivery and marketing have `GET /users/{id}/state` and `DELETE /users/{id}`. To delete a user everywhere, call the coordinator's `DELETE /users/{id}`.
 
+### Example: delete a user everywhere
+
+```bash
+curl -s -X POST 127.0.0.1:8000/users -H 'Content-Type: application/json' \
+  -d '{"user_id": 42, "name": "Ada"}'
+curl -s -X POST 127.0.0.1:8000/orders -H 'Content-Type: application/json' \
+  -d '{"order_id": 4200, "user_id": 42, "product": "lamp", "address": "1 Example St"}'
+sleep 3                                       # the relays copy the order to delivery and marketing
+curl -s 127.0.0.1:8001/shipments/4200         # delivery's copy
+curl -s 127.0.0.1:8003/users/42/profile       # marketing's derived profile
+
+curl -s -X DELETE 127.0.0.1:8002/users/42     # returns an operation_id
+curl -s 127.0.0.1:8002/deletions/<operation_id>   # repeat until "status":"completed"
+
+curl -s 127.0.0.1:8000/orders/4200            # 404 in every service from now on
+curl -s 127.0.0.1:8001/shipments/4200
+curl -s 127.0.0.1:8003/users/42/profile
+curl -s 127.0.0.1:8001/users/42/state         # the tombstone: "status":"deleted"
+```
+
 ## Running the tests
 
 From the repo root:
@@ -95,7 +119,11 @@ From the repo root:
 COMPOSE_PROJECT_NAME=cascade-guard-test-local ./scripts/run_all.sh
 ```
 
-The suite deletes its stack's volumes, so it refuses to run unless the project name starts with `cascade-guard-test-`. That keeps it away from your normal stack. It needs bash, curl and python3 on the host. `.gitattributes` checks the shell scripts out with LF line endings, so on Windows it also runs from Git Bash. Recorded passing runs (151 PASS lines each, not re-run for the documentation pass) are in `eval/results/regression_suite_0b55d92.txt` (measured commit) and `eval/results/regression_suite_cleanup.txt` (cleanup, before merge).
+The suite deletes its stack's volumes, so it refuses to run unless the project name starts with `cascade-guard-test-`. That keeps it away from your normal stack. Stop any other Cascade stack first, because the suite uses the same ports.
+
+It needs Docker, bash, curl and python3 on the host. The Python scripts use the standard library only. A full run takes 7 to 13 minutes. `.gitattributes` checks the shell scripts out with LF line endings, so on Windows it also runs from Git Bash.
+
+Passing runs, with all 151 checks, are recorded for the final application code (`45c3bd9`, macOS: `eval/results/regression_suite_45c3bd9.txt`; later commits change only documentation and results) and for the measured commit (`0b55d92`, Windows: `eval/results/regression_suite_0b55d92.txt`).
 
 It starts the stack from a clean slate and runs these in order. Each check prints `PASS` or `FAIL`, and the suite stops at the first failure.
 
@@ -121,34 +149,21 @@ python3 eval/repro-D3-D4/run.py .        # add d3 or d4 to run one of them
 python3 eval/repro-D3-D4/run.py . shop   # D1, D2 and the shop variant of D4
 ```
 
-All 14 D3 and D4 checks pass at `0b55d92`, and, as recorded in `eval/README.md`, on the cleanup before it was merged. See [eval/repro-D3-D4/README.md](eval/repro-D3-D4/README.md).
+All 14 D3 and D4 checks and the shop checks pass on the same code, `45c3bd9` (`eval/repro-D3-D4/output/rerun-check-45c3bd9.txt`, `rerun-shop-45c3bd9.txt`). If a run stops with `timed out waiting for shop health`, the harness timed out while restarting the stack; run it again. See [eval/repro-D3-D4/README.md](eval/repro-D3-D4/README.md).
 
-The archived prototype has its own tests; see [archive/write-guard-prototype/README.md](archive/write-guard-prototype/README.md). For the experiments, see [eval/README.md](eval/README.md).
+The experiments (RQ1 to RQ3 and storage) need Docker Desktop and Windows PowerShell, because they run through `eval/prepare.ps1` and `eval/run.ps1`. They have been run on Windows only. See [eval/README.md](eval/README.md).
 
-## Status
+The archived prototype has its own tests; see [archive/write-guard-prototype/README.md](archive/write-guard-prototype/README.md).
 
-| Component | Owner | State |
-|---|---|---|
-| Services: shop, delivery, marketing | Aastha | built, tested |
-| Schemas | Aastha | built, tested |
-| Ownership and multi-owner policy | Aastha | built, tested |
-| Outbox, relays, dedupe, lineage | Aastha | built, tested |
-| Startup catch-up and relay readiness | Aastha | built, tested |
-| Profile race fix | Aastha | built, tested |
-| D1 fix (unknown co-owners) | Aastha | built, tested |
-| D3 fix (ingest collision check) | Aastha | built, tested |
-| Coordinator | Khushbu | built, tested |
-| Retries and partial status | Khushbu | built, tested |
-| Automatic recovery | Khushbu | built, tested |
-| Write guard integration | Khushbu | built, tested |
-| D4 fix (two owners deleted at once) | Khushbu | built, tested |
-| Evaluation framework | Rohan | built |
-| Experiments | Rohan | run at `056393f` (main, A, B, C) and at `0b55d92` (final); results committed |
-| Write guard prototype (`archive/write-guard-prototype/`, superseded) | Rohan | built, tested |
-| Final cleanup (dead code, list queries, relay retry helper, shared shell test helpers, archive reorganization) | Rohan | done; checks recorded in `eval/README.md` |
-| Finding the profile race, D1, D3 and D4 | Rohan | done |
+## Contributions
+
+- **Aastha Gidwani:** the shop, delivery and marketing services and their schemas; ownership and the multi-owner policy; the outbox, relays, dedupe and lineage; startup catch-up and relay readiness; the fixes for the profile race, D1 (unknown co-owners) and D3 (record id collisions).
+- **Khushbu Lalchandani:** the coordinator and its worker; retries, partial status and automatic recovery; integrating the write guards into the services; the fix for D4 (two owners deleted at once).
+- **Rohan Banerjee:** the evaluation framework and experiments; the write-guard prototype (now in `archive/`); finding the profile race and D1 to D4; the final cleanup of dead code, list queries and shared test helpers.
 
 ## Known limitations
+
+D1 to D6 are the issue numbers from Rohan's audit of the application.
 
 - Not built: the Redis cache proposed for marketing (and its cleanup), authentication and authorization, expiration.
 - Shared (multi-owner) records were built although the proposal put them out of scope. They are tested by scripts and the D3/D4 checks, not by the evaluation workloads.

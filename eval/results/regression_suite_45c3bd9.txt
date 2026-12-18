@@ -1,0 +1,169 @@
+# scripts/run_all.sh at 45c3bd9 (main), 2026-12-18, macOS 26.5.2, Docker 29.1.3
+# COMPOSE_PROJECT_NAME=cascade-guard-test-local ./scripts/run_all.sh   (exit 0, 422 s)
+# Only the === / PASS / FAIL lines are kept; Docker build and container output is omitted.
+=== clean start ===
+=== running smoke.sh ===
+PASS: user creation
+PASS: order creation
+PASS: shop order row count
+PASS: shop owner row
+PASS: marketing purchase row count
+PASS: smoke test completed
+=== running test_sharing.sh ===
+PASS: delivery shipment count for shared order
+PASS: delivery owner count for shared order
+PASS: marketing purchase count for shared order
+PASS: marketing owner count for shared order
+PASS: shared owners in marketing
+PASS: delivery lineage for shared shipment
+PASS: marketing purchase lineage
+PASS: marketing delivery event lineage
+PASS: marketing delivery event arrives
+PASS: first duplicate ingest status
+PASS: duplicate ingest status
+PASS: processed message count stays one
+PASS: sharing test completed
+=== running test_offline.sh ===
+PASS: delivery outbox stays pending while offline
+PASS: delivery outbox has retry attempts
+PASS: shipment arrives after delivery recovers
+PASS: delivery outbox row is sent
+PASS: marketing delivery event arrives
+PASS: offline recovery test completed
+=== running test_purge.sh ===
+PASS: pending outbox rows before purge
+PASS: shop delete returns success
+PASS: no outbox rows remaining after delete
+PASS: delivery row after purge
+PASS: marketing purchase after purge
+PASS: marketing event after purge
+PASS: purge test completed
+=== running test_delete.sh ===
+PASS: coordinator status
+PASS: shop kept order count
+PASS: shop deleted second order count
+PASS: shop remaining owner row
+PASS: shop tombstone for user 30
+PASS: delivery kept shipment count
+PASS: delivery deleted shipment count
+PASS: delivery lineage for deleted shipment
+PASS: delivery lineage for kept shipment
+PASS: delivery tombstone for user 30
+PASS: marketing kept purchase count
+PASS: marketing deleted purchase count
+PASS: marketing lineage for deleted purchase
+PASS: marketing lineage for kept purchase
+PASS: marketing event rows for deleted user 30
+PASS: marketing delivery event owners for deleted user 30
+PASS: marketing tombstone for user 30
+PASS: marketing profile for remaining user
+PASS: delete and lineage test completed
+=== running test_concurrency.py ===
+=== Test 1: Write starts first ===
+PASS: deletion waited for the write
+PASS: no remaining records
+=== Test 2: Deletion starts first ===
+PASS: write waited and was rejected
+PASS: no remaining records
+PASS: all concurrency tests passed
+=== running test_write_guards.py ===
+PASS: Data reached all three services
+PASS: Coordinated deletion completed
+PASS: Deleted user cannot be recreated
+PASS: Deleted user cannot create an order
+PASS: Deleted co-owner rejected
+PASS: Delivery rejected delayed shipment
+PASS: Marketing rejected delayed purchase
+PASS: Marketing rejected delayed delivery event
+PASS: shop has no recreated records
+PASS: delivery has no recreated records
+PASS: marketing has no recreated records
+PASS: Active user preserved
+PASS: Rejected orders were not created
+PASS: All write guard tests passed
+=== running test_recovery.py ===
+PASS: Data reached downstream services
+PASS: Five failed attempts reached partial status
+PASS: Pending endpoint includes partial deletion
+PASS: Shipment remains while Delivery is offline
+PASS: Automatic recovery completed
+PASS: Completed deletion excluded from pending list
+PASS: shop cleanup and tombstone
+PASS: delivery cleanup and tombstone
+PASS: marketing cleanup and tombstone
+PASS: All automatic recovery tests passed
+=== running test_backlog.py ===
+PASS: All users have downstream records
+PASS: 10 deletion requests submitted
+PASS: All Delivery targets reached partial
+PASS: Pending endpoint includes entire backlog
+PASS: Shipments remain during outage
+PASS: Entire backlog completed automatically
+PASS: Completed backlog removed from pending list
+PASS: shop cleanup and all tombstones
+PASS: delivery cleanup and all tombstones
+PASS: marketing cleanup and all tombstones
+PASS: All backlog recovery tests passed
+=== running test_catchup.sh ===
+PASS: shipment 4000 reached delivery
+PASS: delivery shipment 4000 removed by catch-up
+PASS: delivery tombstone for user 40
+PASS: delivery log has 'catch-up complete: 1 users'
+PASS: coordinator operation b25a95db-d936-489b-a679-c7cd848e3822 status
+PASS: catch-up deletion test completed
+PASS: delivery has shipment 4100 and a pending outbox row to marketing
+PASS: delivery /health while coordinator is down
+PASS: marketing /health during window
+PASS: delivery /health still catching up after window
+PASS: marketing has no delivery_event for shipment 4100 during window
+PASS: delivery outbox row for shipment 4100 still pending
+PASS: delivery-relay logged 'service not ready, waiting' during window (21 lines)
+PASS: delivery /health after coordinator returns
+PASS: marketing delivery_event for shipment 4100 arrives
+PASS: relay readiness gate test completed
+=== running test_profile_race.py ===
+PASS: forced interleaving setup purchase (1 accepted)
+PASS: forced interleaving held writer 1 open before commit
+PASS: forced interleaving purchases (2 accepted)
+PASS: temporary trigger removed
+PASS: forced interleaving user_id=600215500 profile matches (count=3 last=p721550002)
+PASS: burst 1 purchases (32 accepted)
+PASS: burst 1 user_id=600215501 profile matches (count=32 last=p721550131)
+PASS: burst 2 purchases (32 accepted)
+PASS: burst 2 user_id=600215502 profile matches (count=32 last=p721550231)
+PASS: burst 3 purchases (32 accepted)
+PASS: burst 3 user_id=600215503 profile matches (count=32 last=p721550331)
+PASS: burst 4 purchases (32 accepted)
+PASS: burst 4 user_id=600215504 profile matches (count=32 last=p721550431)
+PASS: burst 5 purchases (32 accepted)
+PASS: burst 5 user_id=600215505 profile matches (count=32 last=p721550531)
+PASS: profile race test completed (6 checks)
+=== running test_coowner_delete.sh ===
+PASS: create user 7201
+PASS: order with unknown co-owner 7202 rejected
+PASS: no order row for rejected order
+PASS: no owner rows for rejected order
+PASS: no outbox rows for rejected order
+PASS: no user_state row created for unknown co-owner
+PASS: create user 7301
+PASS: legacy order 7301 owners
+PASS: coordinator shop target for user 7301
+PASS: legacy order 7301 deleted
+PASS: legacy order 7301 owner rows deleted
+PASS: user 7301 row deleted
+PASS: user 7301 tombstone
+PASS: create user 7401
+PASS: create user 7403
+PASS: delete user 7401 in shop
+PASS: order 7401 kept
+PASS: order 7401 primary owner is real co-owner 7403
+PASS: order 7401 owners after delete
+PASS: user 7401 tombstone
+PASS: create user 7501
+PASS: create user 7502
+PASS: create user 7503
+PASS: delete user 7502 in shop
+PASS: order with deleted co-owner 7502 rejected
+PASS: order with real co-owner 7503 accepted
+PASS: co-owner deletion test completed
+PASS: all regression checks passed
