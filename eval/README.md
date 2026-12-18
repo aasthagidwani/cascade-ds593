@@ -44,7 +44,7 @@ November (`rq1_*`, `rq2_*`, `rq3_*`, `rq3del_*`, `rq3tomb_C`). Mode `final` is t
 `rq3tomb_final.json` and the paired cost run in `results/paired/`. `results/FINAL_REF` names the commit that
 `rq1_final` and `rq2_final` were measured on. The November files were not rerun or overwritten.
 
-**Cleanup after the measured version.** The refactored application commit is `44a4251` (`main` after PR 10; the submission is identified by a Git tag). That refactor changes
+**Cleanup after the measured version.** The refactored application commit is `44a4251` (`main` after PR 10). That refactor changes
 `services/` after `0b55d92` with no intended behavior change: dead code removed (an unused query in shop's delete, an unused import, a migration nothing applies), the
 relays' three retry updates merged into one helper with the same SQL, and the list endpoints (`GET /orders`,
 `/shipments`, `/purchases`, which no experiment calls) reading owners in one query. No path the experiments drive

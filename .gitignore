@@ -190,11 +190,6 @@ cython_debug/
 #   option (not recommended) you can uncomment the following to ignore the entire idea folder.
 # .idea/
 
-# Abstra
-#   Abstra is an AI-powered process automation framework.
-#   Ignore directories containing user credentials, local state, and settings.
-#   Learn more at https://abstra.io/docs
-.abstra/
 
 # Visual Studio Code
 #   Visual Studio Code specific template is maintained in a separate VisualStudioCode.gitignore that
@@ -218,8 +213,3 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
-PROMPTS.md
-CLAUDE.md
-AGENTS.md
-.cursor/
-.claude/
